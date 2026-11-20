@@ -264,6 +264,8 @@ Not implemented:
 - one panel per output
 - historical timeline
 - any AK mutation from the strip (unclaim, land, reconstruct, apply); the ribbon is a read-only projection by construction
+- searching unclaimed `pending` AK tasks in the directory (directory search covers only the `claimed` and `deferred` tasks already read by `ak-runtime.mjs` so no extra AK lock reads are added; AK7943)
+- binding `active` AK session claims onto non-Pi agents (under AK5700 only Pi `session-<uuid>` claims bind as active; discovered agents remain searchable by session id, project name, window number, and repo-level orphaned/deferred AK badges)
 - persisted manual ordering
 - remote observers via `pi-server`
 

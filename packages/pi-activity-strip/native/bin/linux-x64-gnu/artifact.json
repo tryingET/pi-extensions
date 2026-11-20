@@ -2,9 +2,9 @@
   "schema": "pi-activity-strip-native-artifact.v1",
   "target": "x86_64-unknown-linux-gnu",
   "panelProtocol": 2,
-  "sha256": "b99427e4e63e07089a031e50dc675e0873a170822c2a426da4d3ad3e1f570650",
+  "sha256": "36bd59feb8e43974dd67b81a00aedb5a597e8930063402cff1bc13cda06b5874",
   "cargoLockSha256": "f8ebc11bc721c569af982169e448a5ea4fed15bc06001017d97acda22b1c890b",
-  "sourceSha256": "e828e9afe95743eb9542d081bd1642993fcbb68964053fcae185f477a72c0939",
+  "sourceSha256": "f4022ad0749cd2fc6f7c4444435121dc01c3a8929f1705043fc292d1cc51bdae",
   "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
   "glibcFloor": "GLIBC_2.34",
   "neededSonames": [

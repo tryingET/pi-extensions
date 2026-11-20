@@ -3,7 +3,8 @@
 // read_when:
 //   - "changing native panel card membership, focus, or transport revisions"
 // ---
-import { createDirectoryAkEnricher, joinAkTaskChips } from "../common/ak-tasks.mjs";
+import { createDirectoryAkEnricher } from "../common/ak-directory.mjs";
+import { joinAkTaskChips } from "../common/ak-tasks.mjs";
 import { resolveSnapshotSession } from "../common/niri-focus.mjs";
 import { projectSessionCards, sessionRecordKey } from "../common/session-cards.mjs";
 import { classifyAdmittedWindowFocus } from "../common/workspace-view.mjs";
@@ -15,6 +16,7 @@ import {
   sourceIdentity,
   visibleCardsForWindow,
 } from "./interaction-context.mjs";
+import { matchesJumpSource } from "./panel-jump-intent.mjs";
 import { createNeutralSource } from "./panel-neutral-source.mjs";
 import { createPanelPresentation } from "./panel-presentation.mjs";
 import { PANEL_PROTOCOL } from "./panel-protocol.mjs";
@@ -306,24 +308,15 @@ export function createNativePanelProjection({
           sourceKind === focusSourceKind &&
           ["agent", "neutral", "none"].includes(focusKind),
         /** @param {WorkspaceView | null} view */
-        matchesSource(view) {
-          if (!view || view.workspace?.id !== sourceWorkspaceId) return false;
-          if (selectionContradictsSource(view.workspace, sourceWindowId)) return false;
-          const kind = view.focusKind ?? "unknown";
-          const owned = visibleCardsForWindow(view.sessions, sourceWindowId);
-          if (sourceKind === "neutral")
-            return (
-              (kind === "none" || (kind === "neutral" && view.focusWindowId === sourceWindowId)) &&
-              neutralSource.holds(sourceWorkspaceId, sourceWindowId, view.sessions) &&
-              neutralSource.context(sourceWorkspaceId, sourceWindowId) === context
-            );
-          if (!["agent", "none"].includes(kind)) return false;
-          return (
-            owned.length === 1 &&
-            (view.focusKind !== "agent" || view.focusedCardId === owned[0]?.cardId) &&
-            sourceIdentity(sourceWorkspaceId, sourceWindowId, owned[0]) === context
-          );
-        },
+        matchesSource: (view) =>
+          matchesJumpSource({
+            view,
+            sourceWorkspaceId,
+            sourceWindowId,
+            sourceKind,
+            context,
+            neutralSource,
+          }),
       };
     },
     /** @param {number} request @param {boolean} active */
