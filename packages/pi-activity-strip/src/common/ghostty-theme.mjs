@@ -136,6 +136,81 @@ export function buildRibbonPalette(theme) {
   };
 }
 
+/** @param {string} css */
+function rgb(css) {
+  const hex = normalizeHexColor(css).slice(1) || "000000";
+  return [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+}
+
+/** @param {number[]} color */
+function hex(color) {
+  return `#${color.map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** @param {number[]} a @param {number[]} b @param {number} weight */
+function mix(a, b, weight) {
+  return a.map((x, i) => Math.round(x + (b[i] - x) * weight));
+}
+
+/** WCAG relative luminance of quantized sRGB. @param {number[]} color */
+function luminance(color) {
+  const [r, g, b] = color.map((x) => {
+    const c = x / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Directory labels cross three surfaces as a result is found, hovered and selected. Keep
+ * one stable ink per role, including through the state transition. Work in opaque sRGB so
+ * GTK paints the exact colours tested here, regardless of its mix() interpolation policy.
+ * @param {RibbonPalette} palette
+ */
+function directoryColors(palette) {
+  const bg = rgb(palette.background);
+  const fg = rgb(palette.foreground);
+  const accent = rgb(palette.accent);
+  // Pick a fallback ink with at least 4.5:1 on the base. On middle-grey palettes a tint
+  // may cross that limit; attenuate the tint instead of letting the label disappear.
+  const lightInk = luminance(bg) < Math.sqrt(0.0525) - 0.05;
+  const pole = lightInk ? [255, 255, 255] : [0, 0, 0];
+  /** @param {number[]} ink @param {number[]} surface */
+  const contrast = (ink, surface) => {
+    const a = luminance(ink) + 0.05;
+    const b = luminance(surface) + 0.05;
+    return Math.max(a / b, b / a);
+  };
+  /** @param {number[]} tint @param {number} strength */
+  function surface(tint, strength) {
+    let color = mix(bg, tint, strength);
+    while (contrast(pole, color) < 4.5) {
+      strength /= 2;
+      color = mix(bg, tint, strength);
+    }
+    return color;
+  }
+  const hover = surface(fg, 0.1);
+  const chosen = surface(accent, 0.16);
+  /** @param {number[]} preferred */
+  function readable(preferred) {
+    for (let step = 0; step < 64; step++) {
+      const ink = mix(preferred, pole, step / 64);
+      if ([bg, hover, chosen].every((s) => contrast(ink, s) >= 4.5)) return hex(ink);
+    }
+    return hex(pole);
+  }
+  return {
+    dir_hover: hex(hover),
+    dir_chosen: hex(chosen),
+    dir_text: readable(fg),
+    dir_quiet: readable(mix(bg, fg, 0.5)),
+    dir_accent: readable(accent),
+    dir_error: readable(rgb(palette.error)),
+    dir_tool: readable(rgb(palette.tool)),
+  };
+}
+
 /**
  * The GTK colour definitions the panel prepends to its stylesheet. Everything else the ribbon
  * draws is derived from these in CSS, so a theme change is a handful of values.
@@ -143,7 +218,7 @@ export function buildRibbonPalette(theme) {
  */
 export function paletteDefinitions(palette) {
   const colors = { ...FALLBACK_PALETTE, ...(palette ?? {}) };
-  return Object.entries(colors)
+  return Object.entries({ ...colors, ...directoryColors(colors) })
     .map(([name, value]) => `@define-color pi_${name} ${normalizeHexColor(value) || "#000000"};`)
     .join("\n");
 }

@@ -440,3 +440,24 @@ test("directory AK enricher memoizes unchanged inputs and evicts on lease expiry
   assert.notEqual(afterExpiry, first, "lease expiry invalidates cache immediately");
   assert.equal(afterExpiry[0].akTasks, undefined);
 });
+
+test("untrusted task fields cannot coerce malformed ids or calendar dates into custody", () => {
+  const invalid = [true, [42], { toString: null }, "0x10", "1e2"];
+  const claims = invalid.map((id) => claimRow({ id }));
+  const deferred = invalid.map((id) => ({
+    task: { id, title: "invalid", repo: REPO },
+    deferral: { state: "active" },
+  }));
+  assert.deepEqual(parseAkClaimList(JSON.stringify(claims)), { ok: true, claims: [] });
+  assert.deepEqual(parseAkDeferredList(JSON.stringify(deferred)), { ok: true, deferred: [] });
+  for (const date of [
+    "2099",
+    "2099-01-02T00:00:00",
+    "2099-02-29T00:00:00Z",
+    "2099-01-01T24:00:00Z",
+  ]) {
+    assert.equal(parseAkTimestampMs(date), null);
+  }
+  const leap = "2028-02-29T23:59:59+01:00";
+  assert.equal(parseAkTimestampMs(leap), Date.parse(leap));
+});

@@ -98,21 +98,43 @@ export function classifyAdmittedWindowFocus(windowId, cards, window = null, env 
  */
 export function resolveWorkspaceView(windows, workspace, sessions, options = {}) {
   if (!Number.isInteger(workspace?.id)) return null;
-  /** @type {Array<{cardId: string; session: Record<string, unknown>; window: Record<string, unknown>; placement: string}>} */
-  const candidates = [];
+  const candidates = placeWorkspaceCandidates(windows, [workspace], sessions, options);
+  return projectWorkspace(windows, workspace, candidates.get(workspace.id) ?? [], options);
+}
+
+/** @typedef {{cardId: string; session: Record<string, unknown>; window: Record<string, unknown>; placement: string}} Candidate */
+
+/**
+ * Place each record against ALL windows: even a window on another workspace can contradict an
+ * otherwise unique title or host. The result lives only for this call; the controller may learn
+ * bindings between its focused-view and directory passes against the very same input arrays.
+ * @param {Array<Record<string, unknown>>} windows
+ * @param {Array<Record<string, unknown>>} workspaces
+ * @param {Array<Record<string, unknown>>} sessions
+ * @param {ResolveOptions} options
+ */
+function placeWorkspaceCandidates(windows, workspaces, sessions, options) {
+  /** @type {Map<unknown, Candidate[]>} */
+  const byWorkspace = new Map(workspaces.map(({ id }) => [id, []]));
+  if (byWorkspace.size === 0) return byWorkspace;
   for (const session of sessions) {
     const placed = placeSessionWindow(windows, session, options);
-    if (!placed || placed.window.workspace_id !== workspace.id) continue;
+    if (!placed) continue;
+    const bucket = byWorkspace.get(placed.window.workspace_id);
+    if (!bucket) continue;
     const cardId = sessionCardId(session);
-    if (!cardId) continue;
-    candidates.push({
-      cardId,
-      session: { ...session, cardId },
-      window: placed.window,
-      placement: placed.placement,
-    });
+    if (cardId) bucket.push({ ...placed, cardId, session: { ...session, cardId } });
   }
+  return byWorkspace;
+}
 
+/**
+ * @param {Array<Record<string, unknown>>} windows
+ * @param {Record<string, unknown>} workspace
+ * @param {Candidate[]} candidates
+ * @param {ResolveOptions} options
+ */
+function projectWorkspace(windows, workspace, candidates, options) {
   /** @type {Map<unknown, Set<string>>} */
   const cardIdsByWindow = new Map();
   for (const candidate of candidates) {
@@ -240,9 +262,9 @@ export function resolveWindowDirectory(windows, workspaces, sessions, options = 
   const entries = [];
   /** @type {Map<string, Record<string, unknown>>} */
   const cards = new Map();
+  const candidates = placeWorkspaceCandidates(windows, ordered, sessions, options);
   for (const workspace of ordered) {
-    const view = resolveWorkspaceView(windows, workspace, sessions, options);
-    if (!view) continue;
+    const view = projectWorkspace(windows, workspace, candidates.get(workspace.id) ?? [], options);
     const placed = view.sessions
       .filter((card) => Number.isInteger(card.windowId))
       .sort((a, b) => Number(a.windowId) - Number(b.windowId));

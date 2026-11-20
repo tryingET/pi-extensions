@@ -267,3 +267,59 @@ test("the status line names when the deferral list was read and its reuse window
     assert.doesNotMatch(status({ akTaskDeferredReadAt: bad }), /deferral list read/);
   }
 });
+
+test("malformed and unavailable AK reads reveal phase and cause, never stdout, stderr, or exception text", async () => {
+  const marker = "CANARY";
+  const cli = Object.assign(new Error(`command failed: ${marker}`), {
+    stderr: marker,
+    stdout: marker,
+    code: marker,
+  });
+  const reasons = new Set();
+  for (const [behavior, expectedReads] of [
+    [{ claims: marker }, ["list"]],
+    [{ deferred: marker }, ["list", "deferred"]],
+    [{ claimsError: cli }, ["list"]],
+    [{ deferredError: cli }, ["list", "deferred"]],
+    [{ claims: JSON.stringify({ marker }) }, ["list"]],
+    [{ deferred: JSON.stringify({ marker }) }, ["list", "deferred"]],
+  ]) {
+    const { exec, calls } = makeExec(behavior);
+    const { runtime, runtimeStatus, states } = makeOptions(exec);
+    assert.equal(await runtime.refresh(), false);
+    assert.deepEqual(
+      calls.map(({ args }) => args[1]),
+      expectedReads,
+    );
+    assert.deepEqual(states, [{ claims: [], deferred: [] }]);
+    assert.equal(runtimeStatus.akTaskState, "unavailable");
+    for (const output of [
+      JSON.stringify(runtimeStatus),
+      formatBrokerRuntimeStatus({ ok: true, runtimeStatus }),
+    ]) {
+      assert.equal(output.includes(marker), false, "diagnostic leaked private input");
+    }
+    assert.ok(runtimeStatus.akTaskError);
+    reasons.add(runtimeStatus.akTaskError);
+  }
+  assert.equal(
+    reasons.size,
+    6,
+    "claims vs deferrals and parse vs shape vs CLI must be distinguishable",
+  );
+});
+
+test("AK read failures classify only known executor metadata", async () => {
+  for (const [metadata, reason] of [
+    [{ code: "ENOENT" }, "missing-binary"],
+    [{ code: "EACCES" }, "permission-denied"],
+    [{ code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER", killed: true }, "output-limit"],
+    [{ killed: true, signal: "CANARY" }, "interrupted"],
+    [{ code: 1, stderr: "CANARY" }, "read-failed"],
+  ]) {
+    const { exec } = makeExec({ deferredError: Object.assign(new Error("CANARY"), metadata) });
+    const { runtime, runtimeStatus } = makeOptions(exec);
+    assert.equal(await runtime.refresh(), false);
+    assert.equal(runtimeStatus.akTaskError, `ak CLI unavailable: deferred/${reason}`);
+  }
+});

@@ -24,6 +24,19 @@ export const AK_DEFERRED_REFRESH_MS = 300_000;
 const AK_EXEC_TIMEOUT_MS = 8000;
 const AK_EXEC_MAX_BUFFER = 4 * 1024 * 1024;
 
+/** Never interpolate an executor error: even its message can include the command and stderr.
+ * @param {unknown} error
+ */
+function readFailure(error) {
+  if (!error || typeof error !== "object") return "read-failed";
+  if ("code" in error) {
+    if (error.code === "ENOENT") return "missing-binary";
+    if (error.code === "EACCES") return "permission-denied";
+    if (error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") return "output-limit";
+  }
+  return "killed" in error && error.killed === true ? "interrupted" : "read-failed";
+}
+
 /**
  * The strip reads AK strictly through the read-only CLI (`ak task list` / `ak task deferred`);
  * it never opens the society database and never writes. Any failure (missing binary, non-zero
@@ -52,7 +65,7 @@ export function createAkTaskRuntime({
   let deferredCache = null;
 
   runtimeStatus.akTaskState = disabled ? "disabled" : (runtimeStatus.akTaskState ?? "pending");
-  runtimeStatus.akTaskError = runtimeStatus.akTaskError ?? null;
+  runtimeStatus.akTaskError = null;
   runtimeStatus.akTaskClaimCount = runtimeStatus.akTaskClaimCount ?? 0;
   runtimeStatus.akTaskDeferredCount = runtimeStatus.akTaskDeferredCount ?? 0;
   runtimeStatus.akTaskOrphanCount = runtimeStatus.akTaskOrphanCount ?? 0;
@@ -137,7 +150,7 @@ export function createAkTaskRuntime({
       onChange({ claims: claims.claims, deferred: deferred.deferred });
       return true;
     } catch (error) {
-      failClosed(`ak CLI unavailable: ${error instanceof Error ? error.message : String(error)}`, {
+      failClosed(`ak CLI unavailable: ${phase}/${readFailure(error)}`, {
         keepDeferred: phase === "claims",
       });
       return false;

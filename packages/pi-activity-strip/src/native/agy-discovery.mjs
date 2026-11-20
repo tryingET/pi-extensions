@@ -27,6 +27,15 @@ const CACHE_LIMIT = 64;
 /** A step payload larger than this is not parsed: real payloads stay under 200 KB, and the wire
  * reader runs on the panel's main thread. */
 export const AGY_PAYLOAD_LIMIT = 1024 * 1024;
+// Step metadata carries timestamps and a tool invocation, not a conversation transcript.
+const AGY_METADATA_LIMIT = 64 * 1024;
+
+// CASE is lazy. SQLite can determine a column's type and byte length from record metadata,
+// without copying an oversized value into the JS heap. Reject (never truncate) protobufs.
+const SELECT_STEPS = `SELECT idx, step_type, status,
+  CASE WHEN typeof(metadata) = 'blob' AND octet_length(metadata) <= ${AGY_METADATA_LIMIT} THEN metadata END AS metadata,
+  CASE WHEN typeof(step_payload) = 'blob' AND octet_length(step_payload) <= ${AGY_PAYLOAD_LIMIT} THEN step_payload END AS step_payload
+  FROM steps`;
 
 /** @typedef {{readFile: (filePath: string) => string; readLink: (filePath: string) => string; readDir: (filePath: string) => string[]; statMtimeMs: (filePath: string) => number}} AgyProcfs */
 /** @typedef {{conversationId: string; home: string; databasePath: string; evidence: "presence-lock-held" | "presence-lock-open" | "conversation-open"}} AgySession */
@@ -120,13 +129,12 @@ export function resolveAgySession(processId, procfs, options = {}) {
 
 /** @param {any} row */
 function stepRow(row) {
-  const payload = row.step_payload instanceof Uint8Array ? row.step_payload : null;
   return {
     idx: Number(row.idx),
     stepType: Number(row.step_type),
     status: Number(row.status),
     metadata: row.metadata instanceof Uint8Array ? row.metadata : null,
-    payload: payload && payload.length <= AGY_PAYLOAD_LIMIT ? payload : null,
+    payload: row.step_payload instanceof Uint8Array ? row.step_payload : null,
   };
 }
 
@@ -145,15 +153,14 @@ export function readAgySteps(databasePath) {
     const { DatabaseSync } = requireBuiltin("node:sqlite");
     const db = new DatabaseSync(databasePath, { readOnly: true, timeout: 250 });
     try {
-      const select = "SELECT idx, step_type, status, metadata, step_payload FROM steps";
       const rows = db
-        .prepare(`${select} ORDER BY idx DESC LIMIT ?`)
+        .prepare(`${SELECT_STEPS} ORDER BY idx DESC LIMIT ?`)
         .all(AGY_STEP_WINDOW)
         .map(stepRow);
       const oldest = rows.at(-1);
       if (oldest && !rows.some((/** @type {{stepType: number}} */ row) => row.stepType === 14)) {
         const prompt = db
-          .prepare(`${select} WHERE step_type = 14 AND idx < ? ORDER BY idx DESC LIMIT 1`)
+          .prepare(`${SELECT_STEPS} WHERE step_type = 14 AND idx < ? ORDER BY idx DESC LIMIT 1`)
           .get(oldest.idx);
         if (prompt) rows.push(stepRow(prompt));
       }

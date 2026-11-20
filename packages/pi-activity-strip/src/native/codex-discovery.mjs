@@ -84,9 +84,9 @@ export function readCodexThreads(databasePath) {
 }
 
 /**
- * Bind one Codex process to its thread. An open rollout descriptor is exact proof and wins. With
- * no descriptor, a thread qualifies only when it was created after the process started and in the
- * same directory; anything ambiguous binds nothing rather than guessing.
+ * Bind one Codex process to its thread. If it holds any rollout open, only a single distinct
+ * path matching a single indexed thread is proof. Missing/conflicting rows can resolve on the
+ * next scan; they are never permission to attribute a different rollout by cwd and time.
  * @param {{processId: number; cwd: string; startedAt: number; openPaths?: string[]}} process
  * @param {CodexThread[]} threads
  * @returns {CodexThread | null}
@@ -94,11 +94,11 @@ export function readCodexThreads(databasePath) {
 export function bindCodexThread({ cwd, startedAt, openPaths = [] }, threads) {
   const open = new Set(openPaths.filter(Boolean));
   if (open.size > 0) {
+    if (open.size !== 1) return null;
     const byRollout = threads.filter(
       (thread) => thread.rolloutPath && open.has(thread.rolloutPath),
     );
-    if (byRollout.length === 1) return byRollout[0];
-    if (byRollout.length > 1) return null;
+    return byRollout.length === 1 ? byRollout[0] : null;
   }
   const normalizedCwd = String(cwd ?? "").trim();
   if (!normalizedCwd || !Number.isFinite(startedAt) || startedAt <= 0) return null;
@@ -122,7 +122,12 @@ export function openRolloutPaths(processId, procfs) {
   const paths = [];
   for (const entry of procfs.readDir(fdDir)) {
     const target = procfs.readLink(path.join(fdDir, entry));
-    if (target.includes("/sessions/") && target.endsWith(".jsonl")) paths.push(target);
+    // Keep the kernel's deleted marker: a replacement at the former path is not this file.
+    if (
+      target.includes("/sessions/") &&
+      (target.endsWith(".jsonl") || target.endsWith(".jsonl (deleted)"))
+    )
+      paths.push(target);
   }
   return paths;
 }

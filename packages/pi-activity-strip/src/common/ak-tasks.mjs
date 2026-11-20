@@ -39,8 +39,21 @@ function isString(value) {
  * @returns {number | null}
  */
 export function parseAkTimestampMs(value) {
-  if (!isString(value) || !value.trim()) return null;
-  const parsed = Date.parse(value.trim());
+  if (!isString(value)) return null;
+  const stamp = value.trim();
+  // Date.parse alone accepts bare years, local times, 24:00 and rolls February 30 into March.
+  const parts =
+    /^(\d{4})-(\d\d)-(\d\d)T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d\d:[0-5]\d)$/i.exec(
+      stamp,
+    );
+  if (!parts) return null;
+  const day = Number(parts[3]);
+  if (
+    day > 28 &&
+    new Date(Date.UTC(Number(parts[1]), Number(parts[2]) - 1, day)).getUTCDate() !== day
+  )
+    return null;
+  const parsed = Date.parse(stamp);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
@@ -49,6 +62,7 @@ export function parseAkTimestampMs(value) {
  * @returns {number | null} positive safe integer task id, or null
  */
 function parseTaskId(value) {
+  if (typeof value !== "number" && !(isString(value) && /^\d+$/.test(value))) return null;
   const id = Number(value);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
@@ -102,11 +116,9 @@ export function parseAkClaimList(raw) {
   let parsed;
   try {
     parsed = JSON.parse(String(raw ?? ""));
-  } catch (error) {
-    return {
-      ok: false,
-      error: `AK task list is not JSON: ${error instanceof Error ? error.message : String(error)}`,
-    };
+  } catch {
+    // V8's syntax error can quote private bytes from the rejected input.
+    return { ok: false, error: "AK task list is not JSON." };
   }
   if (!Array.isArray(parsed)) {
     return { ok: false, error: "AK task list did not return a JSON array." };
@@ -146,11 +158,8 @@ export function parseAkDeferredList(raw) {
   let parsed;
   try {
     parsed = JSON.parse(String(raw ?? ""));
-  } catch (error) {
-    return {
-      ok: false,
-      error: `AK deferred list is not JSON: ${error instanceof Error ? error.message : String(error)}`,
-    };
+  } catch {
+    return { ok: false, error: "AK deferred list is not JSON." };
   }
   if (!Array.isArray(parsed)) {
     return { ok: false, error: "AK deferred list did not return a JSON array." };

@@ -17,6 +17,9 @@ All notable changes to this project should be documented here.
 
 ### Features
 
+- Combine search terms and exact workspace filters (`ws:2 ak5701`); keep an arrow-selected tab visible through streaming updates, and never redirect Enter to a replacement after it disappears. Directory labels and match details use contrast-checked Ghostty colors.
+- Resolve session placement once per all-workspace directory calculation. Unindexed or conflicting Codex rollout evidence leaves the session unbound. AK failures report bounded reasons rather than command output; Antigravity reads bound metadata and payload in SQLite.
+
 - Search the expanded directory list by AK tasks (`AK5701`, `ak-5701`, `ak:hover`, bare task numbers, or task titles across workspaces) and session IDs (Pi UUIDs, hyphenless title tokens, `session-<uuid>`, `#agy:<uuid>`, `sid:`, and Claude/Codex/agy/Nodecode session keys) alongside project names and Niri window numbers, with deterministic match ranking, quiet match subtitles, enriched row tooltips, and `Up`/`Down` arrow selection before `Enter` (with vertical scroll-into-view).
 - Show each card's Niri window id as a quiet `#43` chip, so a window an agent or tool names by id can be found on the ribbon; a hidden tab shows the window hosting it. The card detail adds the window and the workspace number the operator sees (`idx`, not the internal workspace id). The workspace number travels as a new optional card field under child protocol 1, so older panels ignore it.
 - Draw the ribbon in Ghostty's own theme and follow the desktop between light and dark. The `theme` setting is resolved per colour scheme from the same files Ghostty reads, state colours reuse the terminal's meanings, and a change reloads one stylesheet rather than restarting the panel. `PI_ACTIVITY_STRIP_COLOR_SCHEME` pins one scheme.

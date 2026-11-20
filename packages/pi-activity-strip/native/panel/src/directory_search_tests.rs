@@ -235,7 +235,7 @@ fn status_line_and_subtitles_reflect_match_kind_and_query_bounds() {
     let mut query = String::new();
     assert!(push_query_char(&mut query, '#'));
     assert!(push_query_char(&mut query, ':'));
-    assert!(!push_query_char(&mut query, ' '));
+    assert!(push_query_char(&mut query, ' '));
     assert!(!push_query_char(&mut query, '/'));
     for _ in 0..100 {
         push_query_char(&mut query, 'x');
@@ -285,11 +285,136 @@ fn up_and_down_step_through_filtered_matches_with_wraparound_and_enter_opens_sel
         Some(JumpChoice::Card("card-432".into()))
     );
 
-    // Stale selection falls back cleanly; empty results return None.
+    // Explicit intent must never transfer to the first remaining row.
     assert_eq!(
         jump_choice_with_selection(&windows, "pi", true, Some("gone-card")),
-        Some(JumpChoice::Card("card-43".into()))
+        None
     );
     assert_eq!(step_selection(&windows, "zzz", true, None, 1), None);
     assert_eq!(step_selection(&windows, "", true, None, 1), None);
+}
+
+#[test]
+fn compound_terms_match_one_row_across_fields_in_any_order() {
+    let mut target = entry("pi-auth", 41, 2);
+    target.ak_tasks = vec![task(5701, "Fix keyboard focus", "active")];
+    target.session_ids = vec!["deadbeef-cafe-0001".into()];
+    let mut elsewhere = target.clone();
+    elsewhere.card_id = "other".into();
+    elsewhere.workspace_idx = Some(12);
+    let windows = vec![elsewhere, entry("auth", 2, 2), target];
+    for query in [
+        "ws:2 pi AK5701",
+        "FOCUS ws:02 sid:cafe",
+        "ak5701   WS:2  pi ",
+        "auth ws:2 #41",
+    ] {
+        let shown = filter_entries(&windows, query);
+        assert_eq!(
+            shown.iter().map(|e| e.card_id.as_str()).collect::<Vec<_>>(),
+            ["card-41"],
+            "{query}"
+        );
+    }
+    for query in ["ws:1", "ws:2 ws:12", "ws:2 absent", "pi ws:", "  "] {
+        assert_eq!(jump_choice(&windows, query, true), None, "{query}");
+    }
+    let evidence = filter_entries_with_matches(&windows, "ws:2 pi AK5701");
+    assert!(
+        matches!(&evidence[0].match_kind, Some(MatchKind::AkTaskExactActive(t)) if t.id == 5701)
+    );
+}
+
+#[test]
+fn workspace_filter_is_exact_and_malformed_values_never_fall_back_to_text() {
+    let mut row = entry("ws:2 ws:+2 ws:0 ws:2x", 2, 12);
+    row.workspace_id = Some(2); // Only the operator-visible idx can match ws:N.
+    let mut unknown = row.clone();
+    unknown.workspace_idx = None;
+    for query in [
+        "ws:",
+        "ws:2",
+        "ws:0",
+        "ws:+2",
+        "ws:2x",
+        "ws:999999999999999999999",
+    ] {
+        assert_eq!(
+            jump_choice(&[row.clone(), unknown.clone()], query, true),
+            None,
+            "{query}"
+        );
+    }
+    assert_eq!(
+        jump_choice(&[row], "ws:12", false),
+        Some(JumpChoice::Card("card-2".into()))
+    );
+}
+
+#[test]
+fn label_strength_beats_publisher_order_only_within_the_label_tier() {
+    let rows = [
+        entry("rapid", 1, 1),
+        entry("work-pi", 2, 1),
+        entry("pi-extensions", 3, 1),
+        entry("PI", 4, 1),
+    ];
+    for query in ["pi", "ws:1 pi", "pi ws:1"] {
+        assert_eq!(
+            filter_entries(&rows, query)
+                .iter()
+                .map(|e| e.window_id)
+                .collect::<Vec<_>>(),
+            [4, 3, 2, 1],
+            "{query}"
+        );
+    }
+}
+
+#[test]
+fn query_accepts_single_internal_spaces_without_changing_numeric_intent() {
+    let mut query = String::new();
+    assert!(!push_query_char(&mut query, ' '));
+    assert!(push_query_char(&mut query, '7'));
+    assert!(push_query_char(&mut query, ' '));
+    assert!(!push_query_char(&mut query, ' '));
+    assert_eq!(jump_choice(&[], &query, true), Some(JumpChoice::Window(7)));
+    assert!(push_query_char(&mut query, 'x'));
+    assert_eq!(jump_choice(&[], &query, true), None);
+}
+
+#[test]
+fn cursor_follows_the_card_across_ticks_not_the_rank_or_shared_window() {
+    let a = entry("strip", 31, 2);
+    let mut b = a.clone();
+    b.card_id = "hidden-B".into();
+    b.hidden_tab = true;
+    let pair = vec![a.clone(), b.clone()];
+    let selected = step_selection(&pair, "31", false, None, 1);
+    assert_eq!(selected.as_deref(), Some("hidden-B"));
+    for explicit in [false, true] {
+        for tick in [pair.clone(), vec![b.clone(), a.clone()], vec![b.clone()]] {
+            assert_eq!(
+                jump_choice_with_selection(&tick, "31", explicit, selected.as_deref()),
+                Some(JumpChoice::Card("hidden-B".into()))
+            );
+        }
+        let gone = std::slice::from_ref(&a);
+        assert_eq!(
+            jump_choice_with_selection(gone, "31", explicit, selected.as_deref()),
+            None
+        );
+        assert_eq!(
+            jump_choice_with_selection(&[], "31", explicit, selected.as_deref()),
+            None
+        );
+        assert_eq!(
+            step_selection(gone, "31", explicit, selected.as_deref(), 1).as_deref(),
+            Some("card-31")
+        );
+        assert_eq!(
+            status_text_with_selection(gone, "31", true, explicit, None, selected.as_deref()),
+            "Selection gone · ↑↓ choose"
+        );
+    }
 }

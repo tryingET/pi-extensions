@@ -210,10 +210,10 @@ export function resolveClaudeSession(processId, procfs = nodeProcfs, homeDir = o
   return null;
 }
 
-/** @param {Procfs} procfs */
-function bootTimeMs(procfs) {
-  const uptimeSeconds = Number.parseFloat(procfs.readFile("/proc/uptime").split(/\s+/)[0] ?? "");
-  return Number.isFinite(uptimeSeconds) ? Date.now() - uptimeSeconds * 1000 : 0;
+/** @param {Procfs} procfs @param {number} nowMs */
+function bootTimeMs(procfs, nowMs) {
+  const uptimeSeconds = Number(procfs.readFile("/proc/uptime").split(/\s+/)[0]);
+  return Number.isFinite(uptimeSeconds) && uptimeSeconds > 0 ? nowMs - uptimeSeconds * 1000 : 0;
 }
 
 /** @param {number} processId @param {Procfs} procfs */
@@ -284,7 +284,7 @@ export function discoverAgentTabs(options = {}) {
     readNodecode = readNodecodeSessions,
     readAgySteps,
   } = options;
-  const boot = bootTimeMs(procfs);
+  const boot = bootTimeMs(procfs, now());
   /** @type {AgentCandidate[]} */
   const candidates = [];
   for (const entry of procfs.readDir("/proc")) {
@@ -326,10 +326,13 @@ export function discoverAgentTabs(options = {}) {
   const pending = owners.map((candidate) => {
     const { processId, agent } = candidate;
     const startTicks = String(readProcessStartTime(processId, procfs) || "");
+    const ticks = Number(startTicks);
+    // A missing birth is unknown, not a session created at scan time. Codex must not use a
+    // guessed birth to choose a same-cwd thread without an open descriptor.
     const startedAt =
-      boot > 0 && Number(startTicks) > 0
-        ? boot + (Number(startTicks) / CLOCK_TICKS_PER_SECOND) * 1000
-        : now();
+      boot > 0 && Number.isSafeInteger(ticks) && ticks > 0
+        ? boot + (ticks / CLOCK_TICKS_PER_SECOND) * 1000
+        : 0;
     const cwd = procfs.readLink(path.join("/proc", String(processId), "cwd"));
     let sessionKey = "";
     let titleSuffix = "";
@@ -379,7 +382,7 @@ export function discoverAgentTabs(options = {}) {
         sessionKey = session.conversationId;
         const agy = agyTelemetryForProcess(
           readAgyTelemetry(session, procfs, cache, readAgySteps),
-          boot > 0 && Number(startTicks) > 0 ? startedAt : 0,
+          startedAt,
         );
         telemetry = agy;
         lastEventAt = agy.lastEventAt;

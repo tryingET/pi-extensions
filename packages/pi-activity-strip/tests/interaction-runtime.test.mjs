@@ -19,6 +19,11 @@ const panelBinary = fs.readFileSync(
   "utf8",
 );
 const app = fs.readFileSync(new URL("../native/panel/src/app.rs", import.meta.url), "utf8");
+const cards = fs.readFileSync(new URL("../native/panel/src/app/cards.rs", import.meta.url), "utf8");
+const dispatch = fs.readFileSync(
+  new URL("../native/panel/src/app/dispatch.rs", import.meta.url),
+  "utf8",
+);
 const cardView = fs.readFileSync(
   new URL("../native/panel/src/card_view.rs", import.meta.url),
   "utf8",
@@ -64,10 +69,10 @@ test("native controller supervises a receipt-verified panel and coalesces backpr
 
 test("GTK panel owns layer-shell reservation, click-through, keyboard, and parent death", () => {
   assert.match(cargo, /gtk4-layer-shell/);
-  assert.match(app, /set_exclusive_zone\(COMPACT_HEIGHT\)/);
-  assert.match(app, /set_keyboard_mode\(KeyboardMode::Exclusive\)/);
+  assert.match(cards, /set_exclusive_zone\(COMPACT_HEIGHT\)/);
+  assert.match(dispatch, /set_keyboard_mode\(KeyboardMode::Exclusive\)/);
   assert.match(app, /set_input_region\(Some\(&gtk::cairo::Region::create\(\)\)\)/);
-  assert.match(app, /AppMsg::ParentGone => root\.close\(\)/);
+  assert.match(dispatch, /AppMsg::ParentGone => root\.close\(\)/);
   assert.match(cardView, /AccessibleAnnouncementPriority::Medium/);
   assert.match(panelMain, /PR_SET_PDEATHSIG/);
   assert.match(panelMain, /visible_on_activate\(false\)/);

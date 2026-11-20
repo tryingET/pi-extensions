@@ -15,6 +15,13 @@ const FALLBACK_DEFINITIONS: &str = concat!(
     "@define-color pi_waiting #e69875;\n",
     "@define-color pi_success #a7c080;\n",
     "@define-color pi_error #e67e80;\n",
+    "@define-color pi_dir_hover #303333;\n",
+    "@define-color pi_dir_chosen #2e3b3d;\n",
+    "@define-color pi_dir_text #d3c6aa;\n",
+    "@define-color pi_dir_quiet #a5a29a;\n",
+    "@define-color pi_dir_accent #7fbbb3;\n",
+    "@define-color pi_dir_error #e88688;\n",
+    "@define-color pi_dir_tool #dbbc7f;\n",
 );
 
 thread_local! {
@@ -25,7 +32,7 @@ thread_local! {
 /// theme is a matter of redefining those names and reloading one provider.
 #[allow(deprecated)]
 pub fn install_css() {
-    apply_theme(FALLBACK_DEFINITIONS);
+    apply_theme("");
     THEME_PROVIDER.with(|provider| {
         if let Some(display) = gtk::gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
@@ -41,7 +48,10 @@ pub fn install_css() {
 /// that reference them, so both are loaded together.
 #[allow(deprecated)]
 pub fn apply_theme(definitions: &str) {
-    let css = format!("{definitions}\n{}", include_str!("style.css"));
+    let css = format!(
+        "{FALLBACK_DEFINITIONS}\n{definitions}\n{}",
+        include_str!("style.css")
+    );
     THEME_PROVIDER.with(|provider| provider.load_from_data(&css));
 }
 

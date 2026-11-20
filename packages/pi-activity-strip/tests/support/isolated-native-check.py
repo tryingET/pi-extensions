@@ -18,6 +18,7 @@ CASES = (
     "isolated_gtk_empty_visible_preserves_zone_without_keyboard_capture",
     "isolated_gtk_interaction",
     "isolated_gtk_directory_focus_only_preserves_rows_and_scroll",
+    "isolated_gtk_directory_search_actions",
     "isolated_gtk_stationary_remap_does_not_request_again",
     "isolated_gtk_stationary_backend_loss_remap_does_not_request_again",
     "isolated_gtk_exact_pixel_return_after_two_ticks_requests_again",
@@ -28,7 +29,41 @@ CASES = (
 )
 
 
+def directory_action_check(command, env):
+    """Check the actual output, not a prediction from jump_choice or a model field.
+
+    Two real Enter presses must emit *one* activation of the manually chosen tab.
+    Keep only counters, not a buffer of key or diagnostic telemetry.
+    """
+    expected = {"protocol": 2, "type": "activate", "cardId": "fixture-tab-02"}
+    count = 0
+    valid = True
+    with subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, text=True) as test:
+        for line in test.stdout:
+            # The libtest progress prefix may precede the first event on the line.
+            _, brace, body = line.partition("{")
+            if not brace:
+                continue
+            event = json.loads(brace + body)
+            if "ak8924" in body.lower() or "sid:private-fixture" in body.lower():
+                valid = False  # The complete typed queries must not be diagnostic output.
+            if event.get("type") in ("activate", "jump"):
+                count += 1
+                valid &= event == expected
+        status = test.wait()
+    if status != 0:
+        return status
+    if not valid or count != 1:
+        print(f"FAIL: unexpected query telemetry or action sequence ({count} actions)",
+              file=sys.stderr)
+        return 1
+    print("PASS: two Enter presses, one activation of fixture-tab-02; neither typed sentinel emitted", flush=True)
+    return 0
+
+
 def main():
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", required=True, choices=CASES)
     parser.add_argument("--binary", required=True, type=Path)
@@ -90,9 +125,12 @@ def main():
             if not address.startswith("unix:") or bus.poll() is not None:
                 raise RuntimeError("private bus failed startup")
             env["DBUS_SESSION_BUS_ADDRESS"] = address
-            test_status = subprocess.run([str(args.binary), "--exact", case, "--ignored",
-                                          "--nocapture", "--test-threads=1"],
-                                         env=env, stdin=subprocess.DEVNULL).returncode
+            command = [str(args.binary), "--exact", case, "--ignored", "--nocapture",
+                       "--test-threads=1"]
+            if args.case == "isolated_gtk_directory_search_actions":
+                test_status = directory_action_check(command, env)
+            else:
+                test_status = subprocess.run(command, env=env, stdin=subprocess.DEVNULL).returncode
             if bus.poll() is not None:
                 raise RuntimeError("private bus exited during the oracle")
     finally:

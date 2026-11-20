@@ -1,10 +1,11 @@
 use crate::app::AppMsg;
+use crate::directory_cursor::Cursor;
 pub use crate::directory_search::{
     JumpChoice, is_query_char, jump_choice_with_selection, push_query_char, step_selection,
 };
 use crate::directory_search::{
     MatchKind, filter_entries_with_matches, format_status_from_shown, resolve_choice_from_shown,
-    status_text_with_selection, strip_session_prefix,
+    status_text_with_selection,
 };
 use crate::protocol::WindowEntry;
 use relm4::Sender;
@@ -98,12 +99,12 @@ impl DirectoryView {
         can_type: bool,
         allow_unlisted: bool,
         hotkey: Option<&str>,
-        selected_card_id: Option<&str>,
-    ) {
+        selected_card_id: Cursor<&str>,
+    ) -> bool {
         let shown = filter_entries_with_matches(windows, query);
         let subtitles: Vec<Option<RowSubtitle>> = shown
             .iter()
-            .map(|item| row_subtitle(item.match_kind.as_ref(), query))
+            .map(|item| row_subtitle(item.match_kind.as_ref()))
             .collect();
         let key: Vec<RenderedRowKey> = shown
             .iter()
@@ -127,13 +128,10 @@ impl DirectoryView {
         let mut retained = self.rows.first_child();
         let choice =
             resolve_choice_from_shown(windows, &shown, query, allow_unlisted, selected_card_id);
-        for (item, subtitle) in shown.iter().zip(&subtitles) {
+        let chosen_row = crate::directory_search::chosen_index(&shown, choice.as_ref());
+        for (index, (item, subtitle)) in shown.iter().zip(&subtitles).enumerate() {
             let entry = item.entry;
-            let chosen = match &choice {
-                Some(JumpChoice::Window(id)) => entry.window_id == *id,
-                Some(JumpChoice::Card(card_id)) => &entry.card_id == card_id,
-                None => false,
-            };
+            let chosen = chosen_row == Some(index);
             if reuse {
                 let row = retained.take().expect("cached directory row exists");
                 retained = row.next_sibling();
@@ -145,8 +143,27 @@ impl DirectoryView {
                     }
                 }
             } else {
-                self.rows
-                    .append(&self.row(entry, subtitle.as_ref(), chosen));
+                let row = self.row(entry, subtitle.as_ref(), chosen);
+                self.rows.append(&row);
+                if chosen && matches!(selected_card_id, Cursor::Card(_)) {
+                    // Rebuilding the list invalidates its allocations. A publisher can move the
+                    // chosen tab below the fold without another keypress. Follow *that row* once
+                    // after layout, not a numerical rank; withdrawn/replaced rows have no authority.
+                    let scroller = self.scroller.downgrade();
+                    let after_layout = std::cell::Cell::new(false);
+                    row.add_tick_callback(move |row, _| {
+                        if !after_layout.replace(true) {
+                            return gtk::glib::ControlFlow::Continue;
+                        }
+                        if row.has_css_class("chosen")
+                            && row.is_mapped()
+                            && let Some(scroller) = scroller.upgrade()
+                        {
+                            scroll_row(&scroller, row.upcast_ref());
+                        }
+                        gtk::glib::ControlFlow::Break
+                    });
+                }
             }
         }
         *self.rendered_rows.borrow_mut() = key;
@@ -164,9 +181,11 @@ impl DirectoryView {
             &shown,
             query,
             choice.as_ref(),
+            selected_card_id != Cursor::Automatic,
             can_type,
             hotkey,
         ));
+        chosen_row.is_some()
     }
 
     /// Bring the currently `.chosen` row into view after ↑/↓ selection movement.
@@ -174,25 +193,7 @@ impl DirectoryView {
         let mut child = self.rows.first_child();
         while let Some(row) = child {
             if row.has_css_class("chosen") {
-                if let Some(origin) =
-                    row.compute_point(&self.rows, &gtk::graphene::Point::new(0.0, 0.0))
-                {
-                    let start = f64::from(origin.y());
-                    let end = start + f64::from(row.height());
-                    let adjustment = self.scroller.vadjustment();
-                    let page = adjustment.page_size();
-                    if page > 0.0 {
-                        let value = adjustment.value();
-                        let next = if start < value {
-                            start
-                        } else if end > value + page {
-                            (end - page).min(start)
-                        } else {
-                            value
-                        };
-                        adjustment.set_value(next);
-                    }
-                }
+                scroll_row(&self.scroller, &row);
                 break;
             }
             child = row.next_sibling();
@@ -207,7 +208,7 @@ impl DirectoryView {
         can_type: bool,
         allow_unlisted: bool,
         hotkey: Option<&str>,
-        selected_card_id: Option<&str>,
+        selected_card_id: Cursor<&str>,
     ) {
         self.status.set_text(&status_text_with_selection(
             windows,
@@ -283,8 +284,29 @@ impl DirectoryView {
     }
 }
 
+fn scroll_row(scroller: &gtk::ScrolledWindow, row: &gtk::Widget) {
+    let Some(parent) = row.parent() else {
+        return;
+    };
+    let Some(point) = row.compute_point(&parent, &gtk::graphene::Point::new(0.0, 0.0)) else {
+        return;
+    };
+    let start = f64::from(point.y());
+    let end = start + f64::from(row.height());
+    let adjustment = scroller.vadjustment();
+    let page = adjustment.page_size();
+    if page > 0.0 && row.height() > 0 {
+        let value = adjustment.value();
+        if start < value {
+            adjustment.set_value(start);
+        } else if end > value + page {
+            adjustment.set_value((end - page).min(start));
+        }
+    }
+}
+
 /// Optional second line on a directory row showing why an AK task or session-id query matched.
-fn row_subtitle(match_kind: Option<&MatchKind>, query: &str) -> Option<RowSubtitle> {
+fn row_subtitle(match_kind: Option<&MatchKind>) -> Option<RowSubtitle> {
     match match_kind? {
         MatchKind::AkTaskExactActive(task)
         | MatchKind::AkTaskPrefixActive(task)
@@ -309,34 +331,15 @@ fn row_subtitle(match_kind: Option<&MatchKind>, query: &str) -> Option<RowSubtit
                 },
             })
         }
-        MatchKind::SessionId(sid) => Some(RowSubtitle {
-            text: format!("id {}", compact_session_preview(sid, query)),
+        MatchKind::SessionId(preview) => Some(RowSubtitle {
+            text: format!("id {preview}"),
             css_class: "session-match",
         }),
-        MatchKind::WindowExact | MatchKind::Label | MatchKind::WindowPrefix => None,
+        MatchKind::Workspace
+        | MatchKind::WindowExact
+        | MatchKind::Label
+        | MatchKind::WindowPrefix => None,
     }
-}
-
-/// Show the matched region of a session id cleanly inside the 196px brand column.
-fn compact_session_preview(session_id: &str, query: &str) -> String {
-    let lower = session_id.to_lowercase();
-    let needle_lower = query.to_lowercase();
-    let (stripped, _) = strip_session_prefix(&needle_lower);
-    if session_id.chars().count() <= 18 {
-        return session_id.to_owned();
-    }
-    if !stripped.is_empty()
-        && let Some(byte_pos) = lower.find(stripped)
-        && byte_pos > 8
-    {
-        let char_pos = lower[..byte_pos].chars().count();
-        let total = session_id.chars().count();
-        let start = char_pos.saturating_sub(2).min(total.saturating_sub(14));
-        let slice: String = session_id.chars().skip(start).take(16).collect();
-        return format!("…{slice}");
-    }
-    let head: String = session_id.chars().take(16).collect();
-    format!("{head}…")
 }
 
 /// The short workspace marker on each row: the number the operator sees in Niri.
@@ -426,20 +429,23 @@ mod tests {
         assert!(tip.contains("AK5701 [live claim] Show clickable AK-task references"));
         assert!(tip.contains("session 01a0993a-d336-739f-a308-cfa4c21d6332"));
 
-        let ak_sub = row_subtitle(
-            crate::directory_search::match_entry(&named, "ak5701").as_ref(),
-            "ak5701",
-        )
-        .unwrap();
+        let ak_sub =
+            row_subtitle(crate::directory_search::match_entry(&named, "ak5701").as_ref()).unwrap();
         assert_eq!(ak_sub.css_class, "ak-active");
         assert!(ak_sub.text.starts_with("AK5701 · Show clickable"));
 
-        let sid_sub = row_subtitle(
-            crate::directory_search::match_entry(&named, "cfa4c21d").as_ref(),
-            "cfa4c21d",
-        )
-        .unwrap();
+        let sid_sub =
+            row_subtitle(crate::directory_search::match_entry(&named, "cfa4c21d").as_ref())
+                .unwrap();
         assert_eq!(sid_sub.css_class, "session-match");
         assert!(sid_sub.text.contains("cfa4c21d"));
+        let query = "ws:3 pi sid:a308cfa4";
+        let matched = crate::directory_search::match_entry(&named, query);
+        assert!(
+            row_subtitle(matched.as_ref())
+                .unwrap()
+                .text
+                .contains("a308-cfa4")
+        );
     }
 }

@@ -276,7 +276,7 @@ window {
 }
 
 .jump-line {
-  color: @pi_accent;
+  color: @pi_dir_accent;
   font-family: "IBM Plex Mono", "JetBrains Mono", monospace;
   font-size: 10px;
   font-weight: 600;
@@ -297,7 +297,7 @@ window {
 }
 
 .directory-header {
-  color: alpha(@pi_foreground, 0.5);
+  color: @pi_dir_quiet;
   font-family: "IBM Plex Mono", "JetBrains Mono", monospace;
   font-size: 8px;
   letter-spacing: 1px;
@@ -305,22 +305,23 @@ window {
 }
 
 .directory-row {
+  text-shadow: none;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 6px;
-  color: @pi_foreground;
+  color: @pi_dir_text;
   min-height: 0;
   padding: 2px 6px;
 }
 
 .directory-row:hover,
 .directory-row:focus-visible {
-  background: mix(@pi_background, @pi_foreground, 0.1);
+  background: @pi_dir_hover;
 }
 
 /* The window you are in: the same accent ring as its card. */
 .directory-row.current {
-  border-color: @pi_accent;
+  border-color: @pi_dir_accent;
 }
 
 .directory-label {
@@ -328,48 +329,49 @@ window {
 }
 
 .directory-id {
-  color: @pi_accent;
+  color: @pi_dir_accent;
   font-family: "IBM Plex Mono", "JetBrains Mono", monospace;
   font-size: 10px;
   font-weight: 600;
 }
 
 .directory-empty {
-  color: alpha(@pi_foreground, 0.5);
+  color: @pi_dir_quiet;
   font-size: 10px;
 }
 
 /* Which workspace a row's window is on; quieter than the number you type. */
 .directory-workspace {
-  color: alpha(@pi_foreground, 0.5);
+  color: @pi_dir_quiet;
   font-family: "IBM Plex Mono", "JetBrains Mono", monospace;
   font-size: 9px;
 }
 
 /* The row Enter would open: a typed query always shows where it leads. */
 .directory-row.chosen {
-  background: alpha(@pi_accent, 0.16);
+  background: @pi_dir_chosen;
+  box-shadow: inset 3px 0 @pi_dir_accent;
 }
 
 /* Quiet match sub-line shown only when a row matched via an AK task or session id. */
 .directory-match {
-  color: alpha(@pi_foreground, 0.64);
+  color: @pi_dir_quiet;
   font-family: "IBM Plex Mono", "JetBrains Mono", monospace;
   font-size: 9px;
 }
 
 .directory-match.ak-active {
-  color: @pi_accent;
+  color: @pi_dir_accent;
 }
 
 .directory-match.ak-orphaned {
-  color: alpha(@pi_error, 0.9);
+  color: @pi_dir_error;
 }
 
 .directory-match.ak-deferred {
-  color: alpha(@pi_tool, 0.9);
+  color: @pi_dir_tool;
 }
 
 .directory-match.session-match {
-  color: alpha(@pi_accent, 0.85);
+  color: @pi_dir_accent;
 }

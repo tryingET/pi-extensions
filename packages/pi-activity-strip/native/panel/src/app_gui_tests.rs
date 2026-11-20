@@ -50,7 +50,7 @@ fn assert_clean(app: &App) {
     assert!(app.open_card_id.is_none());
     assert!(app.pending_request.is_none());
     assert!(app.query.is_empty());
-    assert!(app.directory_selected.is_none());
+    assert!(app.directory_selected == crate::directory_cursor::Cursor::Automatic);
     assert_eq!(app.key_capture.get(), KeyCapture::None);
     assert!(!app.hover_keyboard.active);
     assert!(!app.hover_keyboard.captured);
@@ -582,7 +582,7 @@ fn isolated_gtk_directory_focus_only_preserves_rows_and_scroll() {
             ak_tasks: Vec::new(),
         })
         .collect();
-    directory.render(&windows, "", false, false, None, None);
+    directory.render(&windows, "", false, false, None, Default::default());
     directory.set_visible(true);
     let fixture = gtk::Window::new();
     fixture.set_title(Some("AK8077 isolated directory focus-only fixture"));
@@ -618,7 +618,7 @@ fn isolated_gtk_directory_focus_only_preserves_rows_and_scroll() {
     // set_prompt or a projection/reconciliation helper. Everything else is identical.
     windows[0].current = false;
     windows[1].current = true;
-    directory.render(&windows, "", false, false, None, None);
+    directory.render(&windows, "", false, false, None, Default::default());
     let after = directory.row_widgets();
     // Allow GTK layout/frame work to expose a delayed scroll reset too.
     pump();
@@ -730,4 +730,13 @@ fn isolated_gtk_hover_source_revocation_precedes_expiry() {
 #[ignore = "requires owned private Niri, exact virtual input, private runtime and disabled AT-SPI"]
 fn isolated_gtk_hover_expiry_releases_keyboard() {
     hover_regressions::hover_release_cause(true);
+}
+
+#[path = "app_directory_gui_tests.rs"]
+mod directory_qualification;
+
+#[test]
+#[ignore = "private headless Niri, private bus, wtype; verify emitted action with isolated-native-check.py"]
+fn isolated_gtk_directory_search_actions() {
+    directory_qualification::run();
 }
