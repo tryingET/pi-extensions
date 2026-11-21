@@ -15,12 +15,13 @@ system4d:
 
 # AK8113: undici and minimatch remedy
 
-Status, updated 2026-11-04: the live CLI is still exposed, and **upstream has now fixed it**. Pi 1.5.0 was
-published on 2026-11-02 at 11:05Z, after this write-up, and its bundle was verified (see "Upstream 1.5.0"
-below). Adopting it supersedes the local rebuild. The task-session override landed with AK7845, done on
-2026-11-04. No live CLI change, PATH switch, default host reinstall or filing happened. Authority: operator
-rulings 19575, 19601, 19717 and 19763. Evidence: AK task 8113. Artifacts:
-`/data/agnt/worktrees/ak8113-790a2a89.artifacts/`.
+Status, updated 2026-11-21: **closed for the live CLI.** `pi` runs Pi 1.5.2 since 2026-11-18. Its executed bundle
+has 0 vulnerable asserts and undici 8.12.3's H2 probe, all 32 extension SDK links resolve to it, and every
+running Pi session started after the switch. The task-session override is on main (AK7845). One vulnerable
+install remains: the default task-session host still points at runtime 86c030bb (undici 8.10.2). It is not
+running, and reinstalling it is the D151 rebinding frozen under 17963, tracked as AK9169. No PATH switch or
+default host reinstall was made by AK8113. Authority: operator rulings 19575, 19601, 19717 and 19763.
+Evidence: AK task 8113 (reconciliation 22928). Artifacts: `/data/agnt/worktrees/ak8113-790a2a89.artifacts/`.
 
 No reproducer ran, so nothing here confirms or refutes exploitability. Every "no path" below is static
 reasoning, not proof. "Offline" below means no TCP or UDP. DNS lookups escaped most of those runs through
@@ -158,7 +159,8 @@ index entry:
 This is now the recommended path for the live CLI: adopt 1.5.0 through the AK7963 route. It needs no
 catalogue generation and no local qualification of unreleased commits. The blockers under "Before any PATH
 switch" below still apply to it, except the reinstall from `install-lock`, which concerns only the local
-rebuild. The rebuilt candidate below is superseded and kept only as evidence.
+rebuild. The rebuilt candidate below is superseded; its install and clone were deleted on 2026-11-21, and the
+hashes below remain the record.
 
 ## Live CLI: the rebuilt candidate
 
@@ -169,8 +171,8 @@ override needs a PATH-level change, because ASC's `spawn("pi")` otherwise keeps 
 | Item | Value |
 |---|---|
 | Source | `c9f4c7b9f`, 297 commits past release `4a080252f`, reporting version 1.4.0 |
-| Install | `/data/agnt/worktrees/ak8113-790a2a89.scratch/pi-consumer` |
-| Private clone | `/data/agnt/worktrees/ak8113-pimono-790a2a89`; nothing written to `contrib/pi-mono` |
+| Install | `/data/agnt/worktrees/ak8113-790a2a89.scratch/pi-consumer`, deleted 2026-11-21 |
+| Private clone | `/data/agnt/worktrees/ak8113-pimono-790a2a89`, deleted 2026-11-21; nothing written to `contrib/pi-mono` |
 | Artifact manifest sha256 | `9044e8637cae8a4373448712115a9adb966313e2cc59b7ddba85cc58d53ad283` |
 | Bundle tree sha256 | `b8241c0b47568b63b2fbb4d248a980013da303f7bb4596a4d77bf57e7e774ae9` |
 | Network | npm registry; one `generate:models` run against the five ruled catalogue hosts, keys scrubbed |
