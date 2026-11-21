@@ -30,7 +30,6 @@ window {
 .brand-eyebrow,
 .meta,
 .card-state,
-.card-window,
 .card-tool,
 .card-elapsed,
 .inspector-key {
@@ -72,7 +71,7 @@ window {
 
 .card {
   color: @pi_foreground;
-  background: mix(@pi_background, @pi_foreground, 0.07);
+  background: @pi_card_base;
   border: 1px solid alpha(@pi_foreground, 0.1);
   border-left: 3px solid alpha(@pi_foreground, 0.35);
   border-radius: 12px;
@@ -85,7 +84,7 @@ window {
 .card:hover,
 .card:focus-visible,
 .card.open {
-  background: mix(@pi_background, @pi_foreground, 0.14);
+  background: @pi_card_hover;
   border-color: alpha(@pi_accent, 0.5);
 }
 
@@ -94,7 +93,7 @@ window {
  * rather than a tint, so it never reads as the hover state and survives soft light themes.
  */
 .card.current {
-  background: mix(@pi_background, @pi_accent, 0.14);
+  background: @pi_card_current;
   border-color: @pi_accent;
   box-shadow: inset 0 0 0 1px @pi_accent;
 }
@@ -108,7 +107,9 @@ window {
   color: alpha(@pi_foreground, 0.78);
 }
 
-.card.stalled {
+/* Dim stale activity, not the identifiers needed to find it. */
+.card.stalled .card-state,
+.card.stalled .card-phase {
   opacity: 0.62;
 }
 
@@ -188,16 +189,16 @@ window {
   font-size: 8px;
 }
 
-/*
- * The Niri window id, for finding a window an agent or tool names by id. A tint rather than a
- * border and no vertical padding, so it reads as a chip without growing the footer line.
- */
+/* Flat footer identifiers: spend space on the characters, not a pill around them. */
+.card-window,
+.ak-task {
+  font-family: "IBM Plex Mono", "JetBrains Mono", monospace;
+  font-size: 7pt;
+  font-weight: 700;
+}
+
 .card-window {
-  background: alpha(@pi_foreground, 0.09);
-  border-radius: 999px;
-  color: alpha(@pi_foreground, 0.7);
-  font-size: 8px;
-  padding: 0 5px;
+  color: @pi_dir_accent;
 }
 
 .inspector {
@@ -222,42 +223,25 @@ window {
   color: @pi_error;
 }
 
-/*
- * AK task references. An active chip is the one clickable element inside a card besides the card
- * itself: it reuses the card's activation, so it carries the accent colour and a pointer cursor.
- * Badge states (a claim that outlives its session, a deferred task) are deliberately inert pills.
- */
-/* Footer-sized: a bare task number with no vertical padding, like the window chip beside it. */
+/* Active task text is actionable; hover underlines it without changing its allocation. */
 .ak-task {
-  background: alpha(@pi_foreground, 0.07);
-  border: 1px solid alpha(@pi_foreground, 0.16);
-  border-radius: 999px;
-  color: alpha(@pi_foreground, 0.68);
-  font-family: "IBM Plex Mono", "JetBrains Mono", monospace;
-  font-size: 8px;
-  padding: 0 5px;
+  color: @pi_dir_text;
 }
 
 .ak-task.ak-active {
-  background: alpha(@pi_accent, 0.14);
-  border-color: alpha(@pi_accent, 0.42);
-  color: @pi_accent;
+  color: @pi_card_claim;
 }
 
 .ak-task.ak-active:hover {
-  background: alpha(@pi_accent, 0.26);
+  text-decoration-line: underline;
 }
 
 .ak-task.ak-orphaned {
-  background: alpha(@pi_error, 0.12);
-  border: 1px dashed alpha(@pi_error, 0.4);
-  color: alpha(@pi_error, 0.92);
+  color: @pi_dir_error;
 }
 
 .ak-task.ak-deferred {
-  background: alpha(@pi_tool, 0.12);
-  border: 1px dashed alpha(@pi_tool, 0.4);
-  color: alpha(@pi_tool, 0.92);
+  color: @pi_dir_tool;
 }
 
 .ak-overflow {

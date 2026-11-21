@@ -7,7 +7,15 @@ import { FALLBACK_PALETTE, paletteDefinitions } from "../src/common/ghostty-them
 const sheet = readFileSync(new URL("../native/panel/src/style.css", import.meta.url), "utf8");
 const native = readFileSync(new URL("../native/panel/src/runtime.rs", import.meta.url), "utf8");
 function property(selector, key) {
-  const body = sheet.split(`${selector} {`)[1]?.split("}")[0];
+  const body = [...sheet.matchAll(/([^{}]+)\{([^{}]+)\}/g)]
+    .filter(([, selectors]) =>
+      selectors
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .split(",")
+        .some((s) => s.trim() === selector),
+    )
+    .map(([, , declarations]) => declarations.trim())
+    .join(" ");
   const value = body?.match(new RegExp(`(?:^|;)\\s*${key}: ([^;]+);`))?.[1];
   assert.ok(value, `${selector} ${key} is present`);
   return value;
@@ -47,6 +55,24 @@ function assertReadable(definitions, theme) {
     const mix = /^mix\(@(\w+), @(\w+), ([\d.]+)\)$/.exec(css);
     assert.ok(mix, css);
     return over(roles[mix[2]], roles[mix[1]], Number(mix[3]));
+  }
+  for (const id of [".card-window", ".ak-task"]) {
+    assert.equal(property(id, "font-size"), "7pt"); // Previously 8 CSS px = 6 pt.
+    assert.equal(property(id, "font-weight"), "700");
+  }
+  for (const surface of [".card", ".card.open", ".card.current", ".card.hidden-tab"]) {
+    const bg = color(property(surface, "background"), roles.pi_background);
+    for (const label of [
+      ".card-window",
+      ".ak-task",
+      ".ak-task.ak-active",
+      ".ak-task.ak-orphaned",
+      ".ak-task.ak-deferred",
+    ]) {
+      const fg = color(property(label, "color"), bg);
+      const [a, b] = [luminance(fg), luminance(bg)].sort((x, y) => y - x);
+      assert.ok((a + 0.05) / (b + 0.05) >= 4.5, `${theme}: ${label} on ${surface}`);
+    }
   }
   for (const selector of [
     ".directory-row",
@@ -88,7 +114,7 @@ for (const [name, colors] of Object.entries({
     accent: "#268bd2",
   },
 })) {
-  test(`directory inks readable on plain, hovered and chosen rows: ${name}`, () =>
+  test(`directory and footer inks readable on plain, hovered and chosen surfaces: ${name}`, () =>
     assertReadable(colors ? paletteDefinitions(colors) : native, name));
 }
 
@@ -101,7 +127,7 @@ test("readable terminal colours stay exact, including before the controller publ
   ]) {
     assert.ok(css.includes(`@define-color pi_${pair[0]} ${FALLBACK_PALETTE[pair[1]]};`));
   }
-  for (const role of css.match(/@define-color pi_dir_\w+ #[\da-f]{6};/g))
+  for (const role of css.match(/@define-color pi_(?:dir|card)_\w+ #[\da-f]{6};/g))
     assert.ok(native.includes(role), "startup palette parity");
   // Geometry-independent cues remain intelligible with a monochrome theme: ring = current,
   // inset leading mark = Enter target. They can coexist without adding or moving any widget.

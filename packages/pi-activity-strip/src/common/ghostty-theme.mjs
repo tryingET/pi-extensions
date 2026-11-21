@@ -162,12 +162,12 @@ function luminance(color) {
 }
 
 /**
- * Directory labels cross three surfaces as a result is found, hovered and selected. Keep
+ * Directory and card labels cross several surfaces during selection and hover. Keep
  * one stable ink per role, including through the state transition. Work in opaque sRGB so
  * GTK paints the exact colours tested here, regardless of its mix() interpolation policy.
  * @param {RibbonPalette} palette
  */
-function directoryColors(palette) {
+function panelColors(palette) {
   const bg = rgb(palette.background);
   const fg = rgb(palette.foreground);
   const accent = rgb(palette.accent);
@@ -192,15 +192,23 @@ function directoryColors(palette) {
   }
   const hover = surface(fg, 0.1);
   const chosen = surface(accent, 0.16);
+  const card = surface(fg, 0.07);
+  const cardHover = surface(fg, 0.14);
+  const cardCurrent = surface(accent, 0.14);
+  const surfaces = [bg, hover, chosen, card, cardHover, cardCurrent];
   /** @param {number[]} preferred */
   function readable(preferred) {
     for (let step = 0; step < 64; step++) {
       const ink = mix(preferred, pole, step / 64);
-      if ([bg, hover, chosen].every((s) => contrast(ink, s) >= 4.5)) return hex(ink);
+      if (surfaces.every((s) => contrast(ink, s) >= 4.5)) return hex(ink);
     }
     return hex(pole);
   }
   return {
+    card_base: hex(card),
+    card_hover: hex(cardHover),
+    card_current: hex(cardCurrent),
+    card_claim: readable(rgb(palette.success)),
     dir_hover: hex(hover),
     dir_chosen: hex(chosen),
     dir_text: readable(fg),
@@ -218,7 +226,7 @@ function directoryColors(palette) {
  */
 export function paletteDefinitions(palette) {
   const colors = { ...FALLBACK_PALETTE, ...(palette ?? {}) };
-  return Object.entries({ ...colors, ...directoryColors(colors) })
+  return Object.entries({ ...colors, ...panelColors(colors) })
     .map(([name, value]) => `@define-color pi_${name} ${normalizeHexColor(value) || "#000000"};`)
     .join("\n");
 }

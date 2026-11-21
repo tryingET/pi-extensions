@@ -15,12 +15,16 @@ const FALLBACK_DEFINITIONS: &str = concat!(
     "@define-color pi_waiting #e69875;\n",
     "@define-color pi_success #a7c080;\n",
     "@define-color pi_error #e67e80;\n",
+    "@define-color pi_card_base #2b2e2f;\n",
+    "@define-color pi_card_hover #373a38;\n",
+    "@define-color pi_card_current #2c383a;\n",
+    "@define-color pi_card_claim #a7c080;\n",
     "@define-color pi_dir_hover #303333;\n",
     "@define-color pi_dir_chosen #2e3b3d;\n",
     "@define-color pi_dir_text #d3c6aa;\n",
     "@define-color pi_dir_quiet #a5a29a;\n",
     "@define-color pi_dir_accent #7fbbb3;\n",
-    "@define-color pi_dir_error #e88688;\n",
+    "@define-color pi_dir_error #e8888a;\n",
     "@define-color pi_dir_tool #dbbc7f;\n",
 );
 
