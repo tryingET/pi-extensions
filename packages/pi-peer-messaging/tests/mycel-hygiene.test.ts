@@ -15,6 +15,7 @@ import {
   checkHopLimit,
   createStubPeerMessagingRuntime,
   formatReplyContractExample,
+  inspectFileSha256,
   isValidSha256Hex,
   MAX_ALLOWED_HOPS_CEILING,
   pinFileAttachments,
@@ -26,6 +27,7 @@ import {
   formatMessageBody,
   shortSessionId,
 } from "../src/intercom-peer-format.ts";
+import { formatPendingInboundLine } from "../src/intercom-pending-inbox.ts";
 
 test("pinFileAttachments pins only explicit absolute paths, rejects malformed sha256, and reports honest freshness wording", () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "pi-peer-fresh-"));
@@ -72,16 +74,28 @@ test("pinFileAttachments pins only explicit absolute paths, rejects malformed sh
 
     writeFileSync(filePath, "v2 modified\n", "utf8");
     assert.equal(checkAttachmentFreshness(pinned[0]), "changed");
+    // Mixed pinned + snippet + unpinned file: denominator counts ONLY pinned files (1/1, not 1/3)
     const changedBody = formatMessageBody({
       id: "m-2",
       timestamp: 1001,
-      content: { text: "Check spec", attachments: pinned },
+      content: {
+        text: "Check spec",
+        attachments: [
+          pinned[0],
+          { type: "snippet", name: "a.ts", content: "const x = 1;" },
+          { type: "file", name: "notes.md", content: "unpinned" },
+        ],
+      },
     });
-    assert.match(changedBody, /1\/1 pinned file\(s\) changed\/missing on disk since sent/);
+    assert.match(
+      changedBody,
+      /1\/1 pinned file\(s\) changed\/missing\/unreadable on disk since sent/,
+    );
     assert.match(
       changedBody,
       /\(CHANGED on disk since sent — attachment text below is caller-supplied\)/,
     );
+    assert.equal(inspectFileSha256(filePath, 2).status, "too_large");
 
     unlinkSync(filePath);
     assert.equal(checkAttachmentFreshness(pinned[0]), "missing");
@@ -147,6 +161,49 @@ test("hop guard fails closed at maxHops, enforces ceiling, and replies propagate
   });
   assert.equal(replyRes.isError, undefined);
   assert.deepEqual(sentMessages, [{ hops: 2, maxHops: 3 }]);
+
+  // Hostile/over-cap inbound message (hops=9, maxHops=4) MUST be refused on reply rather than emitting 10/4
+  adapter.handleIncomingMessage(
+    {
+      id: "session-12345678-aaaa",
+      name: "asker",
+      addressLabel: "asker",
+      cwd: "/repo",
+      model: "test",
+      pid: 1,
+      startedAt: 100,
+      lastActivity: 1000,
+    },
+    { id: "q-over", timestamp: 1000, hops: 9, maxHops: 4, content: { text: "loop" } },
+  );
+  const overReplyRes = await adapter.execute(runtime, {
+    action: "reply",
+    replyTo: "q-over",
+    message: "pong",
+  });
+  assert.equal(overReplyRes.isError, true);
+  assert.equal(sentMessages.length, 1);
+
+  // Pending inbox formatting uses compact age & clean shortSessionId (never "(session-)" or "120s ago")
+  const pendingLine = formatPendingInboundLine(
+    {
+      from: {
+        id: "session-nodecode-abcd1234",
+        name: "bridge",
+        addressLabel: "bridge",
+        cwd: "/repo",
+        model: "test",
+        pid: 1,
+        startedAt: 100,
+        lastActivity: 1000,
+      },
+      message: { id: "m-p", timestamp: 1000, content: { text: "hello" } },
+      receivedAt: 1000,
+    },
+    121_000,
+  );
+  assert.match(pendingLine, /bridge \(abcd1234\)/);
+  assert.match(pendingLine, /2m ago/);
 });
 
 test("reply placeholders are non-valid, own-key JSON preserves raw text, and asker enforces contract", async () => {

@@ -31,7 +31,10 @@ export function isValidSha256Hex(value: unknown): value is string {
  * Bounded chunked fd read stopping at MAX_HASH_BYTES + 1 so pseudo-files
  * (e.g. /proc/self/pagemap reporting st_size=0) cannot hang the event loop.
  */
-export function inspectFileSha256(filePath: unknown): {
+export function inspectFileSha256(
+  filePath: unknown,
+  maxBytes = MAX_HASH_BYTES,
+): {
   status: Exclude<FileFreshnessStatus, "changed">;
   sha256?: string;
 } {
@@ -48,7 +51,7 @@ export function inspectFileSha256(filePath: unknown): {
   if (!stats.isFile()) {
     return { status: "unreadable" };
   }
-  if (stats.size > MAX_HASH_BYTES) {
+  if (stats.size > maxBytes) {
     return { status: "too_large" };
   }
   let fd: number | undefined;
@@ -58,19 +61,21 @@ export function inspectFileSha256(filePath: unknown): {
     const buf = Buffer.allocUnsafe(READ_CHUNK_BYTES);
     let total = 0;
     while (true) {
-      const bytesRead = readSync(fd, buf, 0, READ_CHUNK_BYTES, null);
+      const toRead = Math.min(READ_CHUNK_BYTES, maxBytes + 1 - total);
+      const bytesRead = readSync(fd, buf, 0, toRead, null);
       if (bytesRead <= 0) {
         break;
       }
       total += bytesRead;
-      if (total > MAX_HASH_BYTES) {
+      if (total > maxBytes) {
         return { status: "too_large" };
       }
       hash.update(buf.subarray(0, bytesRead));
     }
     return { status: "unchanged", sha256: hash.digest("hex") };
-  } catch {
-    return { status: "unreadable" };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code;
+    return { status: code === "ENOENT" ? "missing" : "unreadable" };
   } finally {
     if (fd !== undefined) {
       try {
@@ -161,13 +166,15 @@ export function formatAttachmentFreshnessBanner(
     return "";
   }
   const resolved = statuses ?? attachments.map((att) => checkAttachmentFreshness(att));
+  const pinnedCount = resolved.filter((st) => st !== undefined && st !== "not_checked").length;
   const flaggedCount = resolved.filter(
     (st) => st === "changed" || st === "missing" || st === "unreadable",
   ).length;
   if (flaggedCount === 0) {
     return "";
   }
-  return `\n\n⚠️ ${flaggedCount}/${attachments.length} pinned file(s) changed/missing on disk since sent (attachment text below is caller-supplied).`;
+  const denom = pinnedCount > 0 ? pinnedCount : flaggedCount;
+  return `\n\n⚠️ ${flaggedCount}/${denom} pinned file(s) changed/missing/unreadable on disk since sent (attachment text below is caller-supplied).`;
 }
 
 export function checkHopLimit(

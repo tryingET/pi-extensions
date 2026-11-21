@@ -37,8 +37,10 @@ import {
 } from "./intercom-status-format.ts";
 import {
   checkHopLimit,
+  DEFAULT_MAX_HOPS,
   formatReplyContract,
   formatReplyContractExample,
+  MAX_ALLOWED_HOPS_CEILING,
   pinFileAttachments,
   validateReplyContract,
 } from "./mycel-hygiene.ts";
@@ -534,13 +536,28 @@ export class IntercomCompatibleAdapter {
         });
       }
       const parentHops = target.message.hops;
+      const effectiveMax = Math.min(
+        Math.max(1, target.message.maxHops ?? DEFAULT_MAX_HOPS),
+        MAX_ALLOWED_HOPS_CEILING,
+      );
+      if (parentHops !== undefined && parentHops >= effectiveMax) {
+        const reason = `Cannot reply to message already at/over hop limit (${parentHops}/${effectiveMax}); wait for operator input to reset relay depth.`;
+        return textResult(`Reply refused before sending: ${reason}`, {
+          isError: true,
+          details: {
+            delivered: false,
+            replyTo: target.message.id,
+            reason,
+          },
+        });
+      }
       const nextHops = parentHops !== undefined ? parentHops + 1 : undefined;
       const delivery = await runtime.send({
         to: target.from.id,
         message: createPeerMessage(contractCheck.normalized, {
           replyTo: target.message.id,
           hops: nextHops,
-          maxHops: target.message.maxHops,
+          maxHops: target.message.maxHops !== undefined ? effectiveMax : undefined,
           now: this.now,
         }),
       });

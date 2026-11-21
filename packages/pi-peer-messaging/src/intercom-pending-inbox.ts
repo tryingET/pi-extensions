@@ -4,6 +4,7 @@
 //   - changing pending message previews, counts, ages, or detail payloads
 // ---
 import type { PeerMessage, PeerPresence } from "./contracts.ts";
+import { formatElapsedSeconds, shortSessionId } from "./intercom-peer-format.ts";
 
 const PENDING_PREVIEW_LENGTH = 80;
 
@@ -22,10 +23,6 @@ export interface PendingInboundMessageDetails {
   preview: string;
 }
 
-function shortSessionId(sessionId: string): string {
-  return sessionId.slice(0, 8);
-}
-
 function formatPeerTarget(peer: PeerPresence, options: { includeShortId?: boolean } = {}): string {
   const base = peer.name?.trim() || peer.addressLabel || peer.id;
   if (options.includeShortId === false) {
@@ -39,11 +36,6 @@ function truncatePreview(value: string, maxLength: number = PENDING_PREVIEW_LENG
   const singleLine = value.replace(/\s+/g, " ").trim();
   if (singleLine.length <= maxLength) return singleLine;
   return `${singleLine.slice(0, maxLength - 1)}…`;
-}
-
-function formatElapsedSeconds(timestamp: number, now: number): string {
-  const elapsedSeconds = Math.max(0, Math.floor((now - timestamp) / 1000));
-  return `${elapsedSeconds}s ago`;
 }
 
 export function formatPendingInboundLine(entry: PendingInboundMessage, now: number): string {
