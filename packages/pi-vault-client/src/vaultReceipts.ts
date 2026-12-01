@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+import { rowVisibleTo } from "./companyRegister.js";
 import type {
   VaultExecutionLogResult,
   VaultExecutionReceiptSink,
@@ -475,8 +476,11 @@ export function receiptVisibleToCompany(
   receipt: VaultExecutionReceiptV1,
   company?: string,
 ): boolean {
-  if (!company) return true;
-  return receipt.template.visibility_companies.includes(company);
+  return rowVisibleTo(
+    receipt.template.owner_company,
+    receipt.template.visibility_companies,
+    company,
+  );
 }
 
 class JsonlVaultExecutionReceiptSink implements VaultExecutionReceiptSink {

@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync, } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+import { rowVisibleTo } from "./companyRegister.js";
 import { RENDER_ENGINES } from "./vaultTypes.js";
 const DEFAULT_PENDING_TTL_MS = 10 * 60 * 1000;
 const DEFAULT_PENDING_LIMIT = 64;
@@ -394,9 +395,7 @@ function buildReceipt(candidate, execution, sentText) {
     };
 }
 export function receiptVisibleToCompany(receipt, company) {
-    if (!company)
-        return true;
-    return receipt.template.visibility_companies.includes(company);
+    return rowVisibleTo(receipt.template.owner_company, receipt.template.visibility_companies, company);
 }
 class JsonlVaultExecutionReceiptSink {
     filePath;

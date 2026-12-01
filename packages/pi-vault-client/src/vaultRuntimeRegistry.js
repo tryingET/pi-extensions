@@ -5,6 +5,7 @@
  * runtime registry for cross-extension discovery without widening /vault ownership.
  */
 import { getGlobalRuntimeRegistry } from "@tryinget/pi-runtime-registry";
+import { receiptVisibleToCompany } from "./vaultReceipts.js";
 /** Capability IDs exposed by the vault runtime registry bridge */
 export const VAULT_CAPABILITIES = {
   RECEIPTS: "vault:receipts",
@@ -46,7 +47,7 @@ export function createVaultReceiptsAccessor(receiptManager) {
       const currentCompany = requireCurrentCompany(options);
       if (!currentCompany) return null;
       const receipt = receiptManager.readTrustedReceiptByExecutionId(executionId);
-      if (!receipt || !receipt.template.visibility_companies.includes(currentCompany)) return null;
+      if (!receipt || !receiptVisibleToCompany(receipt, currentCompany)) return null;
       return receipt;
     },
     listRecent: (options) => {

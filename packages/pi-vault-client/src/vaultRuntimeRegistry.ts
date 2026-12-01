@@ -6,6 +6,7 @@
  */
 
 import { getGlobalRuntimeRegistry } from "@tryinget/pi-runtime-registry";
+import { receiptVisibleToCompany } from "./vaultReceipts.js";
 import type { VaultExecutionReceiptV1, VaultReceiptManager } from "./vaultTypes.js";
 
 /** Capability IDs exposed by the vault runtime registry bridge */
@@ -78,7 +79,7 @@ export function createVaultReceiptsAccessor(
       const currentCompany = requireCurrentCompany(options);
       if (!currentCompany) return null;
       const receipt = receiptManager.readTrustedReceiptByExecutionId(executionId);
-      if (!receipt || !receipt.template.visibility_companies.includes(currentCompany)) return null;
+      if (!receipt || !receiptVisibleToCompany(receipt, currentCompany)) return null;
       return receipt;
     },
     listRecent: (options) => {

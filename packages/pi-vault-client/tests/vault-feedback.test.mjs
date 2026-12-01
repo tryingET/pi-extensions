@@ -63,7 +63,7 @@ function _makeReceipt(overrides = {}) {
   };
 }
 
-async function createTrustedReceipt(importModule) {
+async function createTrustedReceipt(importModule, templateOverrides = {}) {
   const { createPreparedExecutionToken, createVaultReceiptManager, withPreparedExecutionMarker } =
     await importModule("src/vaultReceipts.js");
   const tempDir = mkdtempSync(path.join(os.tmpdir(), "vault-feedback-receipts-"));
@@ -104,6 +104,7 @@ async function createTrustedReceipt(importModule) {
       formalization_level: "workflow",
       owner_company: "software",
       visibility_companies: ["software"],
+      ...templateOverrides,
     },
     company: {
       current_company: "software",
@@ -134,11 +135,87 @@ async function createTrustedReceipt(importModule) {
     throw new Error("failed to create trusted receipt");
   }
   return {
+    receipts,
     receipt: finalized.receipt,
     authorization: receipts.readReceiptAuthorizationByExecutionId(41),
     cleanup: () => rmSync(tempDir, { recursive: true, force: true }),
   };
 }
+
+test("receipt listing, registry lookup and trusted feedback follow the same company rule", async (t) => {
+  await withTranspiledModuleHarness(
+    {
+      prefix: "receipt-visibility-",
+      files: [...VAULT_FEEDBACK_FILES, "src/vaultRuntimeRegistry.ts"],
+    },
+    async ({ importModule }) => {
+      const { rateTemplate } = await importModule("src/vaultFeedback.js");
+      const { createVaultReceiptsAccessor } = await importModule("src/vaultRuntimeRegistry.js");
+      const legacyAll = ["core", "software", "finance", "house", "health", "teaching", "holding"];
+      const registerAll = [
+        "core",
+        "software",
+        "finance",
+        "health",
+        "teaching",
+        "holding",
+        "familyco",
+        "tradingco",
+      ];
+      for (const [label, owner, visibility, company, expected] of [
+        ["familyco sees legacy core-all", "core", legacyAll, "familyco", true],
+        ["familyco cannot see software-only", "software", ["software"], "familyco", false],
+        ["none sees legacy core-all", "core", legacyAll, "none", true],
+        ["none sees non-core naming every register company", "software", registerAll, "none", true],
+        ["none cannot see software-only", "software", ["software"], "none", false],
+        ["none cannot see core-only", "core", ["core"], "none", false],
+        ["softwareco sees stored software", "software", ["software"], "softwareco", true],
+      ]) {
+        await t.test(label, async (t) => {
+          // Given a signed execution receipt and a currently visible, active template
+          const { receipts, authorization, cleanup } = await createTrustedReceipt(importModule, {
+            owner_company: owner,
+            visibility_companies: visibility,
+          });
+          t.after(cleanup);
+          assert.ok(authorization);
+          const context = { currentCompany: company };
+          // When the company lists, looks up, or rates this execution
+          const listed = receipts.listRecentReceipts({ ...context, trustedOnly: true });
+          const found = createVaultReceiptsAccessor(receipts).readByExecutionId(41, context);
+          const rating = rateTemplate(
+            41,
+            5,
+            true,
+            "",
+            { actorCompany: company },
+            {
+              executionReceipt: authorization.receipt,
+              executionReceiptVerificationKeys: authorization.verificationKeys,
+            },
+            {
+              queryVaultJson: () => ({ rows: [{ id: 41, entity_id: 7, entity_version: 3 }] }),
+              queryVaultJsonDetailed: () => ({ ok: true, value: { rows: [] } }),
+              buildVisibilityPredicate: () => "1 = 1",
+              escapeSql: String,
+              execVaultWithRowCount: () => 1,
+              commitVault() {},
+            },
+          );
+          // Then each path admits (or refuses) the same execution
+          assert.deepEqual(
+            {
+              listed: listed.some((r) => r.execution_id === 41),
+              found: found?.execution_id === 41,
+              rated: rating.ok,
+            },
+            { listed: expected, found: expected, rated: expected },
+          );
+        });
+      }
+    },
+  );
+});
 
 test("rateTemplate seam rejects invalid execution and rating inputs before touching vault state", async () => {
   await withTranspiledModuleHarness(

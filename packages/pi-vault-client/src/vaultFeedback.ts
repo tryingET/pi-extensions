@@ -1,5 +1,9 @@
 import { resolveMutationActorContext } from "./vaultMutations.js";
-import { receiptHasTrustedAuth, receiptTrustedForAuthorization } from "./vaultReceipts.js";
+import {
+  receiptHasTrustedAuth,
+  receiptTrustedForAuthorization,
+  receiptVisibleToCompany,
+} from "./vaultReceipts.js";
 import type {
   DoltJsonResult,
   VaultExecutionLogOptions,
@@ -95,7 +99,7 @@ export function rateTemplate(
   }
 
   if (receipt && trustedReceipt) {
-    if (!receipt.template.visibility_companies.includes(actorContext.actorCompany)) {
+    if (!receiptVisibleToCompany(receipt, actorContext.actorCompany)) {
       return {
         ok: false,
         message: `Template execution not visible to ${actorContext.actorCompany}: ${normalizedExecutionId}`,

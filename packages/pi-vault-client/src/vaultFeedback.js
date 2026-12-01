@@ -1,5 +1,5 @@
 import { resolveMutationActorContext } from "./vaultMutations.js";
-import { receiptHasTrustedAuth, receiptTrustedForAuthorization } from "./vaultReceipts.js";
+import { receiptHasTrustedAuth, receiptTrustedForAuthorization, receiptVisibleToCompany, } from "./vaultReceipts.js";
 function validateRateTemplateInput(executionId, rating) {
     if (!Number.isFinite(executionId) || executionId < 1) {
         return "execution_id must be a positive integer.";
@@ -62,7 +62,7 @@ export function rateTemplate(executionId, rating, success, notes, context, optio
         }
     }
     if (receipt && trustedReceipt) {
-        if (!receipt.template.visibility_companies.includes(actorContext.actorCompany)) {
+        if (!receiptVisibleToCompany(receipt, actorContext.actorCompany)) {
             return {
                 ok: false,
                 message: `Template execution not visible to ${actorContext.actorCompany}: ${normalizedExecutionId}`,
