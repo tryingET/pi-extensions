@@ -140,6 +140,12 @@ Gated execution also requires an explicit package-created activation policy. `cr
 
 Do **not** treat other private `src/*` files as supported integration APIs.
 
+## Company context before launch
+
+Before opening Vault, check `printenv VAULT_CURRENT_COMPANY` and `pwd -P` in the shell that will launch Pi. Neither command reads Vault rows. Confirm the intended company independently: a nonblank environment setting takes precedence over the workspace path. `PI_COMPANY` is ignored.
+
+For example, **only if softwareco is the confirmed company**, launch with `VAULT_CURRENT_COMPANY=softwareco pi`. Alternatively, unset the variable and launch from a recognized company workspace such as `ai-society/softwareco/...`. For an already-running session, relaunch rather than exporting in a different shell. If the company or path is unknown, ambiguous, or not the intended one, stop before any visibility-sensitive read or write. Do not guess a company or probe rows with `/vault-check` to establish scope.
+
 ## Command surface
 
 Kept commands:
@@ -165,8 +171,8 @@ Current `/vault` behavior:
 - `/vault <fuzzy-query>` falls back to picker mode with the query applied
 - live `/vault:` uses the shared interaction runtime, applies a short debounce (`150ms`) to avoid rapid-fire picker churn, and allows bare `/vault:` with a follow-up filter prompt in interactive mode
 - visibility-sensitive slash-command reads (`/vault`, `/vault:`, `/vault-search`, `/route`, grounding) now fail closed when no explicit company context is available
-  - set `PI_COMPANY` or invoke from a company-scoped cwd
-  - cwd inference now matches exact workspace/company path segments (for example `ai-society/softwareco/...`) instead of arbitrary substrings; if your checkout path is ambiguous, set `PI_COMPANY`
+  - set `VAULT_CURRENT_COMPANY` or invoke from a company-scoped cwd
+  - cwd inference now matches exact workspace/company path segments (for example `ai-society/softwareco/...`) instead of arbitrary substrings; if your checkout path is ambiguous, set `VAULT_CURRENT_COMPANY`
 - canonical Pi-visible reads now centralize on `status='active'` + `export_to_pi=true` + visibility-company filtering
 - `/vault`, live `/vault:`, `/route`, and grounding now queue execution provenance at preparation time but write the actual execution row only when the prepared prompt is sent as a real user message
   - opening a template in the editor no longer counts as a successful execution by itself
@@ -183,7 +189,7 @@ Tool-query defaults:
 - `include_governance` defaults to `false`
 - `vault_query`, `vault_retrieve`, `vault_replay`, and `vault_executions` use explicit tool-call `ctx.cwd` when available so visibility-sensitive reads stay session-aware on the tool surface too
 - visibility-sensitive tool reads now fail closed when no explicit company context is available on the tool surface
-  - set `PI_COMPANY` or invoke from a company-scoped cwd
+  - set `VAULT_CURRENT_COMPANY` or invoke from a company-scoped cwd
 - governed ontology/visibility contracts now refresh in-process when the underlying contract files change
 - cross-company `visibility_company` overrides are rejected on the tool surface; use explicit company context for the target company instead of read-side impersonation
 - optional `intent_text` can re-rank the governed candidate set without changing visibility/status filtering
@@ -243,9 +249,9 @@ Tool-query defaults:
 Tool mutation surface:
 
 - mutation tools now pass explicit tool-call context when available and disable ambient process-cwd fallback on the tool surface
-  - if a tool runtime cannot provide `ctx.cwd`, prefer setting `PI_COMPANY` explicitly for mutation calls
+  - if a tool runtime cannot provide `ctx.cwd`, prefer setting `VAULT_CURRENT_COMPANY` explicitly for mutation calls
 - `vault_insert(...)` now inserts new templates only and fails closed when the exact `name` already exists.
-  - mutation requires an explicit active company context (`PI_COMPANY` or a company-scoped cwd)
+  - mutation requires an explicit active company context (`VAULT_CURRENT_COMPANY` or a company-scoped cwd)
   - `owner_company` must match the active mutation company
 - `vault_update({ name, ...patch })` is the explicit in-place update path for agents.
   - exact `name` only
@@ -303,7 +309,7 @@ Notes:
 For a headless schema-diagnostic call that remains available even during schema mismatch:
 
 ```bash
-PI_COMPANY=software \
+VAULT_CURRENT_COMPANY=software \
 pi --no-extensions -e /home/tryinget/ai-society/softwareco/owned/pi-extensions/packages/pi-vault-client -p \
   "Do not use bash or read. Call the custom tool named vault_schema_diagnostics exactly once with empty arguments, then reply with only SUCCESS or FAILURE based on whether the tool call succeeded."
 ```
@@ -311,7 +317,7 @@ pi --no-extensions -e /home/tryinget/ai-society/softwareco/owned/pi-extensions/p
 For a headless query smoke that avoids unrelated auto-discovered extensions:
 
 ```bash
-PI_COMPANY=software \
+VAULT_CURRENT_COMPANY=software \
 pi --no-extensions -e /home/tryinget/ai-society/softwareco/owned/pi-extensions/packages/pi-vault-client -p \
   "Do not use bash or read. Call the custom tool named vault_query with limit 1 and include_content false, then reply with only SUCCESS or FAILURE based on whether the tool call succeeded."
 ```
@@ -319,7 +325,7 @@ pi --no-extensions -e /home/tryinget/ai-society/softwareco/owned/pi-extensions/p
 For a headless replay-boundary smoke keyed to an exact `execution_id`:
 
 ```bash
-PI_COMPANY=software \
+VAULT_CURRENT_COMPANY=software \
 pi --no-extensions -e /home/tryinget/ai-society/softwareco/owned/pi-extensions/packages/pi-vault-client -p \
   "Do not use bash or read. Call the custom tool named vault_replay exactly once with execution_id 999999. If the tool call succeeds and returns text mentioning both 'status: unavailable' and 'receipt-missing', reply with only SUCCESS. Otherwise reply with only FAILURE."
 ```
@@ -340,7 +346,7 @@ npm run compat:canary -- --profile current --scenario vault-live-trigger-contrac
 For interactive slash-command validation in an isolated runtime:
 
 ```bash
-export PI_COMPANY=software
+export VAULT_CURRENT_COMPANY=software
 pi --no-extensions -e /home/tryinget/ai-society/softwareco/owned/pi-extensions/packages/pi-vault-client
 # then inside pi:
 # /vault-check
@@ -404,7 +410,7 @@ Current execution behavior:
 - shared preparation now also governs framework-grounding appendices, so migrated framework templates render or fail through the same contract instead of bypassing it as raw text
 - unsafe or malformed Nunjucks syntax surfaces explicitly on live vault execution paths
 - session-sensitive company resolution is pinned through explicit `ctx.cwd` handoff and session tracking instead of relying only on ambient process cwd
-- for visibility-sensitive live verification, pin `PI_COMPANY` instead of relying on cwd inference alone
+- for visibility-sensitive live verification, pin `VAULT_CURRENT_COMPANY` instead of relying on cwd inference alone
 
 See [live render-engine validation](https://github.com/tryingET/pi-extensions/blob/fc707243ab0d53ac14bb08e027daf60e762ac145/packages/pi-vault-client/docs/dev/live-render-engine-validation.md) for installed-package verification evidence, and [legacy render-engine rollout](https://github.com/tryingET/pi-extensions/blob/fc707243ab0d53ac14bb08e027daf60e762ac145/packages/pi-vault-client/docs/dev/legacy-render-engine-rollout.md) for the operator migration boundary.
 
