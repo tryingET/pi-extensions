@@ -1,10 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { constants, type Stats } from "node:fs";
 import { open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
-import type { WorkbenchInheritedAuthorityChannel } from "./workstation-authority-channel.ts";
-import type { SchedulerHandoff } from "./workstation-scheduler.ts";
 
 export type AudioFormat = "wav" | "mp3" | "flac";
 
@@ -27,8 +25,6 @@ export type ArmedAudio = {
   data: Buffer;
   expiresAt: number;
   expiryTimer?: ReturnType<typeof setTimeout>;
-  scheduler?: SchedulerHandoff;
-  authority?: WorkbenchInheritedAuthorityChannel;
 };
 
 export type ParsedAudioSend = {
@@ -222,13 +218,6 @@ export function assertAudioAttachmentValidAtProviderWrite(
   if (!Number.isFinite(nowMs) || nowMs >= attachment.expiresAt || attachment.data.length === 0) {
     throw new Error("audio attachment expired before dispatch at provider write boundary");
   }
-  const expectedAudioDigest = attachment.authority?.binding?.audio_sha256;
-  if (
-    expectedAudioDigest &&
-    createHash("sha256").update(attachment.data).digest("hex") !== expectedAudioDigest
-  ) {
-    throw new Error("audio attachment digest drifted before provider dispatch");
-  }
 }
 
 function audioMarkersInContent(content: unknown): string[] {
@@ -319,8 +308,6 @@ export function armAudio(options: {
   data: Buffer;
   ttlMs?: number;
   expiresAt?: number;
-  scheduler?: SchedulerHandoff;
-  authority?: WorkbenchInheritedAuthorityChannel;
 }): ArmedAudio {
   const nonce = randomUUID();
   return {

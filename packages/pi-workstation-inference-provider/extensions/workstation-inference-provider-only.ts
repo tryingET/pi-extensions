@@ -28,7 +28,7 @@ import {
   type WorkstationInferenceContract,
   workstationContractGenerationStatus,
 } from "./workstation-inference-contract.ts";
-import { currentAudio, streamWorkstationInference } from "./workstation-inference-stream.ts";
+import { streamWorkstationInference } from "./workstation-inference-stream.ts";
 
 type Binding = Awaited<ReturnType<typeof resolveContractForModel>>;
 
@@ -174,9 +174,6 @@ function boundedStream(
       const supportsImages = binding.model.input?.includes("image") ?? false;
       assertContext(context, supportsImages);
       await checkBinding(expected);
-      // The shared stream takes armedAudio synchronously. Check immediately
-      // before entering it, with no intervening await, and never clean it up.
-      if (currentAudio()) throw new Error("provider-only cannot consume shared armed audio");
       const inner = streamWorkstationInference(
         { ...model, ...providerModel(binding.model) } as Model<Api>,
         context,

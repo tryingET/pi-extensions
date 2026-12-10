@@ -4,8 +4,7 @@ read_when:
   - "Changing workstation inference contracts, health behavior, provider models, lane-op integration, or stream error handling."
 */
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +17,6 @@ import {
   transformAudioPayload,
 } from "../extensions/workstation-audio.ts";
 import extension, {
-  clearWorkstationHealthCache,
   providerModel,
   resolveContractStatus,
   streamWorkstationInference,
@@ -29,24 +27,13 @@ import {
   resolveContractForModel,
   workstationHealthStatus,
 } from "../extensions/workstation-inference-contract.ts";
-import {
-  clearSchedulerHandoff,
-  completeSchedulerHandoff,
-  consumeSchedulerHandoff,
-  parseGovernedAudioSendArgs,
-  quarantineSchedulerHandoff,
-  readSchedulerHandoff,
-} from "../extensions/workstation-scheduler.ts";
 
 import {
   CONTRACT_ENV,
   CONTRACT_JSON_ENV,
-  canonicalJson,
   contract,
   inklingContract,
   inklingModel,
-  schedulerConsumerResponse,
-  schedulerHandoffPayload,
   withInlineContract,
 } from "./workstation-inference-test-helpers.mjs";
 
@@ -518,201 +505,11 @@ test("ordinary Inkling requests are denied before health or provider network eff
       for await (const event of stream) events.push(event);
       assert.equal(events.length, 1);
       assert.equal(events[0].type, "error");
-      assert.match(events[0].error.errorMessage, /exact external scheduler claim/);
+      assert.match(events[0].error.errorMessage, /retired with local-ai-control-plane/);
       assert.equal(fetchCalls, 0);
     });
   } finally {
     globalThis.fetch = originalFetch;
-  }
-});
-
-test("governed audio args and handoff bind one exact Inkling claim", async () => {
-  const root = await mkdtemp(join(tmpdir(), "workstation-handoff-"));
-  const handoffPath = join(root, "handoff.json");
-  const schedulerDb = join(root, "scheduler.sqlite3");
-  const linked = join(root, "linked.json");
-  let handoff;
-  try {
-    const parsed = parseGovernedAudioSendArgs(
-      `--handoff ${handoffPath} --scheduler-db=${schedulerDb} "/audio/class question.wav" -- Explain this`,
-      root,
-    );
-    assert.equal(parsed.path, "/audio/class question.wav");
-    assert.equal(parsed.prompt, "Explain this");
-    assert.equal(parsed.handoffPath, handoffPath);
-    assert.equal(parsed.schedulerDb, schedulerDb);
-
-    const payload = schedulerHandoffPayload();
-    await writeFile(handoffPath, JSON.stringify(payload));
-    handoff = await readSchedulerHandoff(
-      handoffPath,
-      schedulerDb,
-      "workstation-inference",
-      "inkling-small-iq2m-canary",
-    );
-    assert.equal(handoff.handoffDigest, payload.handoff_digest);
-    assert.equal(handoff.attemptNonce, "attempt-audio-test");
-    assert.notEqual(handoff.handoffPath, handoffPath);
-    assert.equal(
-      JSON.parse(await readFile(handoff.handoffPath, "utf8")).handoff_digest,
-      payload.handoff_digest,
-    );
-    const policyRevision = "338405904887567215";
-    const lifecycleRevision = "30350130036645910";
-    const largeUnsigned = schedulerHandoffPayload();
-    delete largeUnsigned.handoff_digest;
-    largeUnsigned.owner_authority.profile_policy_revision = policyRevision;
-    largeUnsigned.owner_authority.lifecycle_revision = lifecycleRevision;
-    const largeCanonical = canonicalJson(largeUnsigned)
-      .replace(JSON.stringify(policyRevision), policyRevision)
-      .replace(JSON.stringify(lifecycleRevision), lifecycleRevision);
-    const largeDigest = createHash("sha256").update(largeCanonical).digest("hex");
-    const largePayloadText = JSON.stringify({
-      ...largeUnsigned,
-      handoff_digest: largeDigest,
-    })
-      .replace(JSON.stringify(policyRevision), policyRevision)
-      .replace(JSON.stringify(lifecycleRevision), lifecycleRevision);
-    await writeFile(handoffPath, largePayloadText);
-    const largeHandoff = await readSchedulerHandoff(
-      handoffPath,
-      schedulerDb,
-      "workstation-inference",
-      "inkling-small-iq2m-canary",
-    );
-    const largeSnapshot = await readFile(largeHandoff.handoffPath, "utf8");
-    assert.equal(largeSnapshot, largePayloadText);
-    await clearSchedulerHandoff(largeHandoff);
-    await writeFile(handoffPath, largePayloadText.replace(policyRevision, "338405904887567216"));
-    await assert.rejects(
-      readSchedulerHandoff(
-        handoffPath,
-        schedulerDb,
-        "workstation-inference",
-        "inkling-small-iq2m-canary",
-      ),
-      /digest is invalid/,
-    );
-    await symlink(handoffPath, linked);
-    await assert.rejects(
-      readSchedulerHandoff(
-        linked,
-        schedulerDb,
-        "workstation-inference",
-        "inkling-small-iq2m-canary",
-      ),
-      /ELOOP|symbolic link/i,
-    );
-    await writeFile(handoffPath, JSON.stringify({ ...payload, handoff_digest: "0".repeat(64) }));
-    await assert.rejects(
-      readSchedulerHandoff(
-        handoffPath,
-        schedulerDb,
-        "workstation-inference",
-        "inkling-small-iq2m-canary",
-      ),
-      /digest is invalid/,
-    );
-    await writeFile(
-      handoffPath,
-      JSON.stringify(schedulerHandoffPayload({ claim: { consumer_id: "another-consumer" } })),
-    );
-    await assert.rejects(
-      readSchedulerHandoff(
-        handoffPath,
-        schedulerDb,
-        "workstation-inference",
-        "inkling-small-iq2m-canary",
-      ),
-      /selected Inkling model/,
-    );
-  } finally {
-    if (handoff) await clearSchedulerHandoff(handoff);
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("scheduler consumer invokes only pre/post/complete/quarantine surfaces", async () => {
-  const root = await mkdtemp(join(tmpdir(), "workstation-scheduler-consumer-"));
-  const handoffPath = join(root, "handoff.json");
-  const schedulerDb = join(root, "scheduler.sqlite3");
-  const payload = schedulerHandoffPayload();
-  const calls = [];
-  try {
-    await writeFile(handoffPath, JSON.stringify(payload));
-    const handoff = await readSchedulerHandoff(
-      handoffPath,
-      schedulerDb,
-      "workstation-inference",
-      "inkling-small-iq2m-canary",
-    );
-    const pi = {
-      async exec(command, args) {
-        calls.push({ command, args });
-        const action = args[args.indexOf("external-effect") + 1];
-        if (action === "consume") {
-          const phase = args[args.indexOf("--phase") + 1];
-          return {
-            code: 0,
-            stdout: JSON.stringify(schedulerConsumerResponse(payload, action, phase)),
-            stderr: "",
-            killed: false,
-          };
-        }
-        if (action === "complete") {
-          const resultPath = args[args.indexOf("--result") + 1];
-          const result = JSON.parse(await readFile(resultPath, "utf8"));
-          assert.deepEqual(result, {
-            schema_version: 1,
-            kind: "pi-inkling-external-effect-result",
-            handoff_digest: payload.handoff_digest,
-            provider_id: "workstation-inference",
-            model_id: "inkling-small-iq2m-canary",
-            attempt_nonce: "attempt-audio-test",
-            dispatch_count: 1,
-            outcome: "known",
-            stream_completed: true,
-          });
-          return {
-            code: 0,
-            stdout: JSON.stringify(schedulerConsumerResponse(payload, action)),
-            stderr: "",
-            killed: false,
-          };
-        }
-        return {
-          code: 3,
-          stdout: JSON.stringify(schedulerConsumerResponse(payload, action)),
-          stderr: "",
-          killed: false,
-        };
-      },
-    };
-    await consumeSchedulerHandoff(pi, handoff, "pre-effect");
-    await consumeSchedulerHandoff(pi, handoff, "post-effect");
-    await completeSchedulerHandoff(pi, handoff);
-    await quarantineSchedulerHandoff(pi, handoff, "test-unknown");
-    await clearSchedulerHandoff(handoff);
-    assert.equal(calls.length, 4);
-    assert.ok(calls.every((call) => call.command === "uv"));
-    assert.ok(calls.every((call) => call.args.includes("external-effect")));
-    assert.ok(
-      calls.every((call) => {
-        const index = call.args.indexOf("--handoff");
-        return index >= 0 && call.args[index + 1] === handoff.handoffPath;
-      }),
-    );
-    assert.notEqual(handoff.handoffPath, handoffPath);
-    assert.ok(
-      calls.every(
-        (call) =>
-          !call.args.includes("external-claim") &&
-          !call.args.includes("release") &&
-          !call.args.includes("reconcile"),
-      ),
-    );
-  } finally {
-    await rm(root, { recursive: true, force: true });
   }
 });
 
@@ -811,183 +608,5 @@ test("audio payload transformation is exact and rejects model or marker drift", 
     );
   } finally {
     clearArmedAudio(attachment);
-  }
-});
-
-test("audio-send consumes one external claim and completes one streamed dispatch", async () => {
-  const oldFetch = globalThis.fetch;
-  const root = await mkdtemp(join(tmpdir(), "workstation-audio-e2e-"));
-  const audioPath = join(root, "question.wav");
-  const handoffPath = join(root, "handoff.json");
-  const schedulerDb = join(root, "scheduler.sqlite3");
-  const commands = new Map();
-  const providers = [];
-  const schedulerActions = [];
-  const handoffPayload = schedulerHandoffPayload();
-  let sent = "";
-  let notice = "";
-  let providerPosts = 0;
-  globalThis.fetch = async (_url, init = {}) => {
-    if (init.method === "POST") {
-      providerPosts += 1;
-      const body = [
-        'data: {"id":"audio-1","object":"chat.completion.chunk","created":1,"model":"thinkingmachines/Inkling-Small","choices":[{"index":0,"delta":{"role":"assistant","content":"heard"},"finish_reason":null}]}',
-        'data: {"id":"audio-1","object":"chat.completion.chunk","created":1,"model":"thinkingmachines/Inkling-Small","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}',
-        "data: [DONE]",
-        "",
-      ].join("\n\n");
-      return new Response(body, {
-        status: 200,
-        headers: { "content-type": "text/event-stream" },
-      });
-    }
-    return Response.json({ status: "ok" });
-  };
-  try {
-    await writeFile(audioPath, Buffer.from("RIFF0000WAVE", "ascii"));
-    await writeFile(handoffPath, JSON.stringify(handoffPayload));
-    clearWorkstationHealthCache();
-    await withInlineContract(inklingContract(), async () => {
-      const pi = {
-        on() {},
-        registerCommand(name, command) {
-          commands.set(name, command);
-        },
-        registerProvider(name, config) {
-          providers.push({ name, config });
-        },
-        sendUserMessage(message) {
-          sent = message;
-        },
-        async exec(_command, args) {
-          const action = args[args.indexOf("external-effect") + 1];
-          schedulerActions.push(action === "consume" ? args[args.indexOf("--phase") + 1] : action);
-          const phase = action === "consume" ? args[args.indexOf("--phase") + 1] : undefined;
-          return {
-            code: 0,
-            stdout: JSON.stringify(schedulerConsumerResponse(handoffPayload, action, phase)),
-            stderr: "",
-            killed: false,
-          };
-        },
-      };
-      await extension(pi);
-      await commands
-        .get("workstation-inference")
-        .handler(
-          `audio-send --handoff ${handoffPath} --scheduler-db ${schedulerDb} ${audioPath} -- Explain`,
-          {
-            cwd: root,
-            model: inklingModel(),
-            signal: undefined,
-            isIdle: () => true,
-            hasUI: true,
-            ui: {
-              notify(message) {
-                notice = message;
-              },
-            },
-          },
-        );
-      assert.match(sent, /\[pi-workstation-audio:v1:/);
-      assert.match(notice, /one provider dispatch/);
-      assert.deepEqual(schedulerActions, ["pre-effect"]);
-      const stream = providers[0].config.streamSimple(
-        inklingModel(),
-        { messages: [{ role: "user", content: sent }] },
-        { apiKey: "workstation-local" },
-      );
-      const events = [];
-      for await (const event of stream) events.push(event);
-      assert.ok(events.some((event) => event.type === "text_delta"));
-      assert.equal(providerPosts, 1);
-      assert.deepEqual(schedulerActions, ["pre-effect", "post-effect", "complete"]);
-    });
-  } finally {
-    globalThis.fetch = oldFetch;
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
-test("retryable audio provider failure dispatches once and quarantines without retry", async () => {
-  const oldFetch = globalThis.fetch;
-  const root = await mkdtemp(join(tmpdir(), "workstation-audio-error-"));
-  const audioPath = join(root, "question.wav");
-  const handoffPath = join(root, "handoff.json");
-  const schedulerDb = join(root, "scheduler.sqlite3");
-  const commands = new Map();
-  const providers = [];
-  const schedulerActions = [];
-  const handoffPayload = schedulerHandoffPayload();
-  let sent = "";
-  let providerPosts = 0;
-  globalThis.fetch = async (_url, init = {}) => {
-    if (init.method === "POST") {
-      providerPosts += 1;
-      return new Response("retryable provider failure", { status: 503 });
-    }
-    return Response.json({ status: "ok" });
-  };
-  try {
-    await writeFile(audioPath, Buffer.from("RIFF0000WAVE", "ascii"));
-    await writeFile(handoffPath, JSON.stringify(handoffPayload));
-    clearWorkstationHealthCache();
-    await withInlineContract(inklingContract(), async () => {
-      const pi = {
-        on() {},
-        registerCommand(name, command) {
-          commands.set(name, command);
-        },
-        registerProvider(name, config) {
-          providers.push({ name, config });
-        },
-        sendUserMessage(message) {
-          sent = message;
-        },
-        async exec(_command, args) {
-          const action = args[args.indexOf("external-effect") + 1];
-          schedulerActions.push(action === "consume" ? args[args.indexOf("--phase") + 1] : action);
-          const phase = action === "consume" ? args[args.indexOf("--phase") + 1] : undefined;
-          return {
-            code: action === "quarantine" ? 3 : 0,
-            stdout: JSON.stringify(schedulerConsumerResponse(handoffPayload, action, phase)),
-            stderr: "",
-            killed: false,
-          };
-        },
-      };
-      await extension(pi);
-      await commands
-        .get("workstation-inference")
-        .handler(
-          `audio-send --handoff ${handoffPath} --scheduler-db ${schedulerDb} ${audioPath} -- Explain`,
-          {
-            cwd: root,
-            model: inklingModel(),
-            signal: undefined,
-            isIdle: () => true,
-            hasUI: false,
-          },
-        );
-      const stream = providers[0].config.streamSimple(
-        inklingModel(),
-        { messages: [{ role: "user", content: sent }] },
-        { apiKey: "workstation-local" },
-      );
-      const events = [];
-      for await (const event of stream) events.push(event);
-      assert.equal(providerPosts, 1);
-      assert.deepEqual(schedulerActions, ["pre-effect", "quarantine"]);
-      assert.ok(events.some((event) => event.type === "error"));
-      assert.ok(
-        events.some(
-          (event) =>
-            event.type === "error" && /Automatic retry is disabled/.test(event.error.errorMessage),
-        ),
-      );
-    });
-  } finally {
-    globalThis.fetch = oldFetch;
-    await rm(root, { recursive: true, force: true });
   }
 });

@@ -5,12 +5,6 @@ read_when:
 */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
-  inheritedAuthorityTransportFromEnvironment,
-  WORKBENCH_AUTHORITY_FD_ENV,
-  WorkbenchInheritedAuthorityChannel,
-} from "./workstation-authority-channel.ts";
-import { sendAudioTurn, sendWorkbenchAudioTurn } from "./workstation-inference-audio-turn.ts";
-import {
   admissibleModels,
   CANARY_CONTRACT_ENV,
   CONTRACT_ENV,
@@ -38,10 +32,7 @@ import {
   workstationProviderHotPathStatus,
   workstationRoot,
 } from "./workstation-inference-contract.ts";
-import {
-  quarantineCurrentAudio,
-  streamWorkstationInference,
-} from "./workstation-inference-stream.ts";
+import { streamWorkstationInference } from "./workstation-inference-stream.ts";
 import {
   describeRepairs,
   registerToolArgumentHygiene,
@@ -50,7 +41,6 @@ import {
 /** Set to "1" to surface every repaired tool argument in the TUI. */
 const TOOL_ARGUMENT_HYGIENE_NOTIFY_ENV = "WORKSTATION_TOOL_ARGUMENT_HYGIENE_NOTIFY";
 
-export { sendWorkbenchAudioTurn } from "./workstation-inference-audio-turn.ts";
 export {
   clearWorkstationContractCache,
   clearWorkstationHealthCache,
@@ -144,11 +134,6 @@ function registerContractProvider(
 }
 
 export default async function (pi: ExtensionAPI) {
-  try {
-    await quarantineCurrentAudio(pi, "extension-reload-before-provider-dispatch");
-  } catch {
-    // A failed disposition is indeterminate and never authorizes retry or release.
-  }
   const initial = await resolveContractStatus({ checkHealth: false, refreshContracts: true });
   let registeredProviderId: string | undefined;
   let registeredIds: string[] = [];
@@ -204,18 +189,6 @@ export default async function (pi: ExtensionAPI) {
       );
     });
 
-    const dispose = (reason: string) => async () => {
-      try {
-        await quarantineCurrentAudio(pi, reason);
-      } catch {
-        // Lifecycle cleanup failure cannot grant provider or scheduler authority.
-      }
-    };
-    pi.on("agent_end", dispose("agent-ended-before-provider-dispatch"));
-    pi.on("model_select", dispose("model-changed-before-provider-dispatch"));
-    pi.on("session_before_switch", dispose("session-switched-before-provider-dispatch"));
-    pi.on("session_shutdown", dispose("session-shutdown-before-provider-dispatch"));
-
     // Repair wrapping newlines the qwen3_coder XML tool parser leaks into arguments.
     // Read-modify of already-validated tool input; grants no runtime authority.
     registerToolArgumentHygiene(pi, {
@@ -233,7 +206,6 @@ export default async function (pi: ExtensionAPI) {
       const firstSpace = trimmed.search(/\s/);
       const action =
         (firstSpace < 0 ? trimmed : trimmed.slice(0, firstSpace)).toLowerCase() || "status";
-      const actionArgs = firstSpace < 0 ? "" : trimmed.slice(firstSpace + 1).trim();
       if (action === "help") {
         notifyOrLog(
           ctx,
@@ -243,8 +215,6 @@ export default async function (pi: ExtensionAPI) {
             "/workstation-inference refresh  Ask lane-op to refresh canonical and canary provider contracts",
             "/workstation-inference lane-status  Show lane-op baseline-text status",
             "/workstation-inference contract  Show the expected contract path/env",
-            "/workstation-inference audio-send --handoff <claim.json> --scheduler-db <scheduler.sqlite3> <audio> -- <prompt>  Consume one external scheduler claim",
-            "/workstation-inference workbench-audio-send <audio> -- <prompt>  Consume one broker-owned inherited authority turn",
           ].join("\n"),
         );
         return;
@@ -262,32 +232,12 @@ export default async function (pi: ExtensionAPI) {
             `Inkling contract env: ${INKLING_CONTRACT_ENV}`,
             `inline contract env: ${CONTRACT_JSON_ENV}`,
             `workstation root env: ${WORKSTATION_ROOT_ENV}`,
-            `Workbench inherited authority fd env: ${WORKBENCH_AUTHORITY_FD_ENV}`,
             `default workstation root: ${DEFAULT_WORKSTATION_ROOT}`,
             `default canonical path: ${defaultContractPath("canonical")}`,
             `default canary path: ${defaultContractPath("canary")}`,
             `default Inkling path: ${defaultInklingContractPath()}`,
           ].join("\n"),
         );
-        return;
-      }
-      if (action === "audio-send") {
-        try {
-          await sendAudioTurn(pi, actionArgs, ctx);
-        } catch (error) {
-          notifyOrLog(ctx, error instanceof Error ? error.message : String(error), "error");
-        }
-        return;
-      }
-      if (action === "workbench-audio-send") {
-        try {
-          const authority = new WorkbenchInheritedAuthorityChannel(
-            inheritedAuthorityTransportFromEnvironment(),
-          );
-          await sendWorkbenchAudioTurn(pi, actionArgs, ctx, authority);
-        } catch (error) {
-          notifyOrLog(ctx, error instanceof Error ? error.message : String(error), "error");
-        }
         return;
       }
       if (action === "refresh") {

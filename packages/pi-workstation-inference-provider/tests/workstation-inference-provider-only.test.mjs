@@ -18,7 +18,6 @@ import {
   __resetWorkstationInferenceCachesForTests as reset,
   WORKSTATION_ROOT_ENV,
 } from "../extensions/workstation-inference-contract.ts";
-import { currentAudio, setCurrentAudio } from "../extensions/workstation-inference-stream.ts";
 
 import { capacityProof } from "./workstation-inference-test-helpers.mjs";
 
@@ -332,21 +331,6 @@ test("Given forged audio and payload-hook bypass attempts When invoked Then no i
     ])
       denied(await result(config, selected(config), context, { onPayload }));
     assert.equal(calls.filter((call) => call.init?.body).length, 0);
-  });
-});
-
-test("Given shared armed audio When cold bootstrap and invocation run Then the attachment is neither consumed nor cleaned", async (t) => {
-  await scenario(t, contract(), async (calls) => {
-    const sentinel = { marker: "synthetic-unread", nonce: "synthetic" };
-    setCurrentAudio(sentinel);
-    try {
-      const [{ config }] = await bootstrap();
-      denied(await result(config));
-      assert.equal(currentAudio(), sentinel);
-      assert.deepEqual(calls, []);
-    } finally {
-      setCurrentAudio(undefined);
-    }
   });
 });
 
