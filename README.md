@@ -29,7 +29,6 @@ scripts/         # CI/utility scripts
 - Standalone-friendly starting points:
   - `packages/pi-context-overlay`
   - `packages/pi-context-packer` (read-only context-window provider planning over docs/AGENTS/git/session/AK/FCOS/Prompt Vault)
-  - `packages/pi-activity-strip`
   - `packages/pi-little-helpers`
   - `packages/pi-eval-kernel` (persistent Python/JavaScript `state` with an explicit capability registry; it does not disable or replace Bash)
   - `packages/pi-agent-vent` (local-only agent frustration capture and recurrence summaries)
@@ -44,8 +43,6 @@ scripts/         # CI/utility scripts
   - `packages/pi-toolbox-discovery` (lazy capability discovery/activation broker for keeping heavy custom tools off by default)
   - `packages/pi-semantic-code-intelligence` (native composite-first SCI tools over a session-scoped MCP stdio bridge)
   - `packages/pi-designmd-foundry` (DesignMD Foundry skill and CLI-backed tools for DESIGN.md lint/export/prompt/import readiness workflows)
-  - `packages/pi-evalset-lab` (`/evalset run|compare` fixed-task-set prompt/system evaluation with JSON + HTML reports)
-  - `packages/pi-evidence-review` (read-only `/evidence-review` TUI for one bounded, normalized SCI evidence review v1 JSON file)
   - `packages/pi-interaction/*`
 - Extra-stack / boundary-heavy starting points:
   - `packages/pi-autoresearch`
@@ -83,8 +80,6 @@ When cues overlap, route by owner before diving deeper:
 - `packages/pi-vault-client` — Prompt Vault query/retrieve/mutate/rate flows, schema compatibility, and prompt-plane governance
 - `packages/pi-ontology-workflows` — ontology inspection/change workflows and ROCS-facing operator surfaces
 - `packages/pi-designmd-foundry` — DESIGN.md-centered design contract handoff, lint/export/prompt/import tools, and verified DesignMD Foundry workflow skill
-- `packages/pi-evalset-lab` — fixed-task-set prompt/system evaluation, `/evalset run|compare`, sample datasets, and JSON-to-HTML eval report export
-- `packages/pi-evidence-review` — inert validation and TUI display of one explicitly named, workspace-contained SCI `evidence_review.v1` JSON file; no normalization, execution, persistence, links, or decisions
 - `packages/pi-society-startup-context` — read-only AI Society startup/session orientation packet and `/society-context refresh`; no AK/KES/evidence writes or repair authority
 - `packages/pi-workstation-inference-provider` — read-only Pi provider adapter over workstation lane-op inference contracts; no model download/build/server/runtime control ownership
 - monorepo root docs — only for package-family selection, release/governance control-plane surfaces, and repo-owned prompts/skills such as `.pi/prompts/commit.md` and `.pi/prompts/pi-extensions-deep-dive.md`

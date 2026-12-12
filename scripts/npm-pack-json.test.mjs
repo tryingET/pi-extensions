@@ -116,7 +116,7 @@ test("every tracked shell consumer that parses npm pack JSON normalizes it first
       `${relativePath} must normalize before every legacy canonical-array parser`,
     );
   }
-  assert.ok(consumers.length >= 25, `expected all pack parser consumers, got ${consumers.length}`);
+  assert.ok(consumers.length >= 20, `expected all pack parser consumers, got ${consumers.length}`);
 });
 
 test("pi-interaction package helper uses the shared parser for direct npm output", () => {

@@ -106,7 +106,6 @@ release_sandbox_require_tmpdir`, { TMPDIR: "/tmp" });
 });
 
 const migratedReleaseChecks = [
-  "packages/pi-activity-strip/scripts/release-check.sh",
   "packages/pi-agent-vent/scripts/release-check.sh",
   "packages/pi-autonomous-session-control/scripts/release-check.sh",
   "packages/pi-autoresearch/scripts/release-check.sh",
@@ -115,8 +114,6 @@ const migratedReleaseChecks = [
   "packages/pi-context-packer/scripts/release-check.sh",
   "packages/pi-designmd-foundry/scripts/release-check.sh",
   "packages/pi-eval-kernel/scripts/release-check.sh",
-  "packages/pi-evalset-lab/scripts/release-check.sh",
-  "packages/pi-evidence-review/scripts/release-check.sh",
   "packages/pi-interaction/pi-interaction/scripts/release-check.sh",
   "packages/pi-little-helpers/scripts/release-check.sh",
   "packages/pi-ontology-workflows/scripts/release-check.sh",
@@ -155,11 +152,8 @@ test("all tracked package release checks reject copied Pi authentication", () =>
   }
 });
 
-test("activity-strip and eval-kernel packed smokes are provider-free", () => {
-  for (const relativePath of [
-    "packages/pi-activity-strip/scripts/release-smoke.sh",
-    "packages/pi-eval-kernel/scripts/release-smoke.sh",
-  ]) {
+test("eval-kernel packed smoke is provider-free", () => {
+  for (const relativePath of ["packages/pi-eval-kernel/scripts/release-smoke.sh"]) {
     const source = fs.readFileSync(path.join(REPO_ROOT, relativePath), "utf8");
     assert.doesNotMatch(source, /\bpi\s+(?:--[^\n]+\s+)*-p\s+/, `${relativePath} still delegates to a model`);
     assert.doesNotMatch(source, /OPENAI_API_KEY|PI_TEST_DEFAULT_MODEL|auth\.json/);

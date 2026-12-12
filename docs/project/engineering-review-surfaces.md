@@ -66,14 +66,15 @@ Refreshed on 2026-08-15 after adding `packages/pi-telemetry`, which raised the a
 Refreshed on 2026-08-27 after adding `packages/pi-context-corpus` and `packages/pi-agent-registry`, which raised the audited package count to `38`.
 Refreshed on 2026-09-09 for the already committed `packages/pi-typescript-tool` (AK5508), which raised the audited package count to `39` and the legacy-full count to `30`. This refresh records the existing surface; it does not authorize a package-local reduction.
 Refreshed on 2026-10-10 for `packages/pi-obsidian-clipper` (AK6634), which raises the audited package count to `40` and the no-local-surface count to `9`. This records the new package's root-owned engineering adoption; no existing package surface is reduced.
+Refreshed on 2026-12-12 after retiring `packages/pi-activity-strip`, `packages/pi-context-corpus`, `packages/pi-evalset-lab`, `packages/pi-evidence-review`, and `packages/pi-typescript-tool`, which lowers the audited package count to `35`, the legacy-full count to `26`, and the no-local-surface count to `8`.
 
 Snapshot summary:
 
-- package entries audited: `40`
-- legacy-full: `30`
+- package entries audited: `35`
+- legacy-full: `26`
 - reduced-form: `1`
 - policy-only: `0`
-- no local surface: `9`
+- no local surface: `8`
 
 ### Legacy full surface (`docs/engineering.local.md` + `policy/engineering-lane.json`)
 
@@ -82,13 +83,10 @@ Snapshot summary:
 - `packages/pi-agent-vent`
 - `packages/pi-autoresearch`
 - `packages/pi-better-openai`
-- `packages/pi-context-corpus`
 - `packages/pi-eval-kernel`
 - `packages/pi-context-overlay`
 - `packages/pi-context-packer`
 - `packages/pi-designmd-foundry`
-- `packages/pi-evalset-lab`
-- `packages/pi-evidence-review`
 - `packages/pi-interaction` (`package-group-root`)
 - `packages/pi-little-helpers`
 - `packages/pi-model-selection`
@@ -104,7 +102,6 @@ Snapshot summary:
 - `packages/pi-society-startup-context`
 - `packages/pi-telemetry`
 - `packages/pi-toolbox-discovery`
-- `packages/pi-typescript-tool`
 - `packages/pi-vault-client`
 - `packages/pi-workstation-inference-provider`
 
@@ -118,7 +115,6 @@ Snapshot summary:
 
 ### No package-local engineering review surface today
 
-- `packages/pi-activity-strip`
 - `packages/pi-autonomous-session-control`
 - `packages/pi-interaction/pi-editor-registry`
 - `packages/pi-interaction/pi-interaction-kit`

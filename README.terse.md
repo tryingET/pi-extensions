@@ -47,7 +47,6 @@ Prompt Vault, society workflows, and company-specific routing are optional add-o
 |---|---|---|---|
 | `pi-context-overlay` | yes | inspect current session context | good outsider entry point |
 | `pi-context-packer` | yes | plan bounded future context packets across source-owned providers | read-only first slice; preserves docs/AK/FCOS/etc. authority boundaries |
-| `pi-activity-strip` | yes | show live session/activity strip UI | local desktop/window-manager assumptions may apply |
 | `pi-little-helpers` | yes | add small operator helpers | general-purpose utility package |
 | `pi-eval-kernel` | yes | aggregate bounded Python/JavaScript programs behind one `eval` call | persistent logical state and explicit capability registry; does not disable Bash; not a sandbox or arbitrary Pi-tool dispatcher |
 | `pi-agent-vent` | yes | capture local agent frustration/recurrence diagnostics | advisory only; no tasks, issues, incidents, evidence, or telemetry writes |
@@ -63,7 +62,6 @@ Prompt Vault, society workflows, and company-specific routing are optional add-o
 | `pi-session-compaction` | yes | own custom compaction summaries | live local `session_before_compact` owner after guarded cutover; handler and fail-closed registration guard are tested, branch augmentation helpers remain non-live |
 | `pi-toolbox-discovery` | yes | discover and activate custom-tool bundles on demand | keeps `self`, `interview`, and `toolbox` small/active while heavy package tools stay latent |
 | `pi-semantic-code-intelligence` | with installed SCI | expose SCI composites as native Pi tools | long-lived MCP stdio bridge; composite-first; preview/check tools remain risk-gated |
-| `pi-evidence-review` | yes | validate and inertly display normalized SCI evidence review v1 | read-only TUI; one explicit workspace JSON file; no normalization, effects, links, or decisions |
 | `pi-interaction/pi-interaction` | yes | shared interaction features | host-facing interaction layer |
 | `pi-interaction/pi-editor-registry` | yes | provide editor integration seams | lower-level building block |
 | `pi-interaction/pi-interaction-kit` | yes | provide reusable interaction helpers | lower-level building block |

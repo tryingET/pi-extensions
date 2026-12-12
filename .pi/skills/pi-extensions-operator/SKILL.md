@@ -23,11 +23,12 @@ Provide the correct read order, root/package boundary, and operator surface for 
 ## Package-family split
 ### Standalone-friendly entry points
 - `pi-context-overlay`
-- `pi-activity-strip`
 - `pi-little-helpers`
 - `pi-prompt-template-accelerator`
 - `pi-interaction/*`
 - `pi-autonomous-session-control`
+
+Desktop ribbon and live Claude Code hook ownership moved to `softwareco/owned/niri-navigator` (`pi-activity-strip` retired).
 
 ### Extra-stack packages
 - `pi-vault-client`

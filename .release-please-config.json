@@ -13,10 +13,6 @@
     }
   ],
   "packages": {
-    "packages/pi-activity-strip": {
-      "release-type": "node",
-      "component": "pi-activity-strip"
-    },
     "packages/pi-agent-registry": {
       "release-type": "node",
       "component": "pi-agent-registry"
@@ -52,10 +48,6 @@
     "packages/pi-eval-kernel": {
       "release-type": "node",
       "component": "pi-eval-kernel"
-    },
-    "packages/pi-evalset-lab": {
-      "release-type": "node",
-      "component": "pi-evalset-lab"
     },
     "packages/pi-interaction/pi-editor-registry": {
       "release-type": "node",
