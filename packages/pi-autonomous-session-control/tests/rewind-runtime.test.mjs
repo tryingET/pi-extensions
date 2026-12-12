@@ -54,6 +54,9 @@ test("rewind runtime registers a diagnostic status command", async () => {
       ),
       "expected diagnostic command to report unavailable rewind state before session init",
     );
+    const status = harness.notifications.at(-1).message;
+    assert.match(status, /Pi 1\.8\+.*current user or custom message.*parent/);
+    assert.doesNotMatch(status, /must select a non-active node/);
   } finally {
     await rm(workspace, { recursive: true, force: true });
   }
@@ -653,7 +656,13 @@ test("rewind runtime hooks built-in /fork without replacing it and persists resu
   }
 });
 
-test("rewind runtime hooks built-in /tree and records summary aliases after restore", async () => {
+test("rewind runtime hooks built-in /tree and records summary aliases after restore", () =>
+  checkTreeRestore(false));
+
+test("/tree on the current user message restores its snapshot, not its parent's", () =>
+  checkTreeRestore(true));
+
+async function checkTreeRestore(currentUser) {
   const gitHarness = await createRewindGitHarness();
 
   try {
@@ -669,12 +678,16 @@ test("rewind runtime hooks built-in /tree and records summary aliases after rest
     const harness = createPiHarness(sessionManager);
     registerRewindRuntime(harness.pi);
 
+    const parent = sessionManager.appendMessage("assistant", "Earlier turn");
     const userEntry = sessionManager.appendMessage("user", "Tree target");
-    sessionManager.appendCustomEntry(ASC_REWIND_TURN_CUSTOM_TYPE, {
+    const ledger = sessionManager.appendCustomEntry(ASC_REWIND_TURN_CUSTOM_TYPE, {
       v: 1,
       snapshots: [targetSnapshot.snapshot.commitSha],
       bindings: [[userEntry.id, 0]],
     });
+    // The snapshot ledger stays in history when Pi branches back to this user message.
+    if (currentUser) sessionManager.leafId = userEntry.id;
+    const oldLeafId = sessionManager.getLeafId();
 
     await harness.handlers.get("session_start")(
       { type: "session_start", reason: "startup" },
@@ -687,10 +700,10 @@ test("rewind runtime hooks built-in /tree and records summary aliases after rest
         type: "session_before_tree",
         preparation: {
           targetId: userEntry.id,
-          oldLeafId: null,
-          commonAncestorId: null,
-          entriesToSummarize: [],
-          userWantsSummary: false,
+          oldLeafId,
+          commonAncestorId: parent.id,
+          entriesToSummarize: currentUser ? [userEntry] : [userEntry, ledger],
+          userWantsSummary: true,
         },
         signal: new AbortController().signal,
       },
@@ -703,8 +716,8 @@ test("rewind runtime hooks built-in /tree and records summary aliases after rest
     await harness.handlers.get("session_tree")(
       {
         type: "session_tree",
-        newLeafId: userEntry.id,
-        oldLeafId: null,
+        newLeafId: "summary-1",
+        oldLeafId,
         summaryEntry: { id: "summary-1" },
       },
       harness.ctx,
@@ -723,7 +736,7 @@ test("rewind runtime hooks built-in /tree and records summary aliases after rest
   } finally {
     await gitHarness.cleanup();
   }
-});
+}
 
 test("rewind runtime shows tree rewind prompt and fails loudly when git is unavailable", async () => {
   const workspace = await mkdtemp(path.join(tmpdir(), "asc-rewind-non-git-"));

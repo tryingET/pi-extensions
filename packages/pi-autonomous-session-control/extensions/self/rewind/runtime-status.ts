@@ -34,7 +34,7 @@ export function registerRewindStatusCommand(
         `retention last run: ${state.retention.lastRunAt ?? "never"}`,
         ...(state.retention.error ? [`retention error: ${state.retention.error}`] : []),
         `retention policy: maxSnapshots=${retentionConfig.maxSnapshots}, maxAgeDays=${retentionConfig.maxAgeDays}`,
-        "hint: /tree must select a non-active node before Pi emits session_before_tree",
+        "hint: /tree: select a different entry to navigate. On Pi 1.8+, selecting the current user or custom message also moves to its parent and returns the text to the editor.",
       ];
       if (ctx.hasUI) {
         ctx.ui.notify(lines.join("\n"), state.isGitRepo && state.git ? "info" : "warning");

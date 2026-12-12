@@ -12,7 +12,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { BuildSystemPromptOptions } from "@earendil-works/pi-coding-agent";
-import { buildSystemPrompt as buildHostSystemPrompt } from "../node_modules/@earendil-works/pi-coding-agent/dist/core/system-prompt.js";
+import {
+  buildSystemPrompt as buildHostSystemPrompt,
+  normalizeBuildSystemPromptOptions,
+} from "../node_modules/@earendil-works/pi-coding-agent/dist/core/system-prompt.js";
 import {
   ancestorModeDirectories,
   buildCustomBasePrompt,
@@ -465,6 +468,41 @@ test("previews equal what Pi renders from the changes a composition makes", () =
     overlaid.prompt,
     buildHostSystemPrompt({ ...promptOptions, sections: overlaid.changes.sections }),
   );
+});
+
+test("custom-base previews track the request model without changing the host options", () => {
+  const selection = { baseKey: "builder", overlayKeys: ["review"] };
+  for (const [model, details] of [
+    [{ id: "alpha", name: "alpha", provider: "local" }, "alpha (provider: local)"],
+    [{ id: "b", name: "Beta", provider: "other" }, "Beta (id: b, provider: other)"],
+  ] as const) {
+    const options = { ...promptOptions, model };
+    const before = structuredClone(options);
+    const result = composeModeSelection(selection, compositionModes, options, "HOST", new Map());
+    // The pinned 1.5.2 builder predates the request model section.
+    const base = buildHostSystemPrompt({ ...promptOptions, ...result.changes });
+    const section = `<model>\nYou are powered by the model ${details}.\n</model>`;
+    assert.equal(result.prompt, base.replace("<cwd>", `${section}\n\n<cwd>`));
+    if ("model" in normalizeBuildSystemPromptOptions(options)) {
+      assert.equal(result.prompt, buildHostSystemPrompt({ ...options, ...result.changes }));
+    }
+    assert.deepEqual(options, before);
+    assert.equal(
+      buildCustomBasePrompt("BASE", { ...options, sections: { model: "Override" } }),
+      buildHostSystemPrompt({ ...promptOptions, customPrompt: "BASE" }).replace(
+        "<cwd>",
+        "<model>\nOverride\n</model>\n\n<cwd>",
+      ),
+    );
+    const exact = composeModeSelection(
+      { baseKey: "exact", overlayKeys: [] },
+      compositionModes,
+      options,
+      "HOST",
+      new Map(),
+    );
+    assert.equal(exact.prompt, "EXACT FINAL");
+  }
 });
 
 test("replace_final remains exact and omits malformed overlays", () => {

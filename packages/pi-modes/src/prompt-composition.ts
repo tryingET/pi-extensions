@@ -293,14 +293,15 @@ function renderSection([name, content]: [string, string]): string {
 }
 
 /**
- * Pi 1.1's custom-base prompt as its transcript replays it: the custom base, then the addendum,
- * project context, skills, cwd and custom sections, each in its tag. Pi builds the real prompt
- * itself (the before_agent_start options carry customPrompt); this rendering serves previews and
- * the parity canary.
+ * Mirror Pi's custom-base sections for previews only. The pinned 1.5.2 types predate
+ * the optional request model introduced in 1.9.1. Pi builds the real prompt itself
+ * from the before_agent_start options, including customPrompt.
  */
 export function buildCustomBasePrompt(
   customPrompt: string,
-  options: BuildSystemPromptOptions,
+  options: BuildSystemPromptOptions & {
+    model?: { id: string; name: string; provider: string };
+  },
 ): string {
   const selectedTools = options.selectedTools ?? ["read", "bash", "edit", "write"];
   const declaredTools = selectedTools.filter((name) => !(options.hiddenTools ?? []).includes(name));
@@ -325,6 +326,11 @@ export function buildCustomBasePrompt(
   if (reader && skills.length > 0) {
     const text = formatSkillsForPrompt(skills, reader).trim();
     if (text) sections.skills = text;
+  }
+  if (options.model) {
+    const { id, name, provider } = options.model;
+    const details = name === id ? `provider: ${provider}` : `id: ${id}, provider: ${provider}`;
+    sections.model = `You are powered by the model ${name} (${details}).`;
   }
   sections.cwd = options.cwd.replace(/\\/g, "/");
   for (const [name, content] of Object.entries(options.sections ?? {})) {

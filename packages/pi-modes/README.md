@@ -16,7 +16,7 @@ Switch and compose Pi prompt profiles during a session without restarting Pi.
 A composition contains zero or one base plus zero or more ordered overlays:
 
 - `append` definitions are overlays that retain the chosen base;
-- `replace_base` definitions replace the static base while preserving Pi's dynamic append/context/skills/cwd envelope;
+- `replace_base` definitions replace the static base while preserving Pi's dynamic append/context/skills/model/cwd envelope;
 - `replace_final` definitions replace the final prompt with exact configured bytes at this extension's composition point and are exclusive;
 - native host with no overlays leaves Pi unchanged.
 
@@ -210,6 +210,7 @@ replace_base systemPrompt
   + APPEND_SYSTEM.md / --append-system-prompt
   + trusted AGENTS.md / CLAUDE.md
   + visible skills
+  + request model (when Pi supplies it)
   + cwd
 
 THEN
@@ -218,11 +219,11 @@ THEN
 + ... persisted order
 ```
 
-Pi 1.x builds the system prompt from its prompt options and keeps it in the session transcript as named sections. `pi-modes` therefore edits those options in `before_agent_start` instead of returning text: `replace_base` sets `customPrompt` (Pi itself then renders the addendum, project context, skills and cwd after it), and each append overlay adds a `prompt_overlay_<n>` section, which Pi renders last. Only `replace_final` returns a prompt, which Pi sends as forced text.
+Pi 1.x builds the system prompt from its prompt options and keeps it in the session transcript as named sections. `pi-modes` therefore edits those options in `before_agent_start` instead of returning text: `replace_base` sets `customPrompt` (Pi itself then renders the addendum, project context, skills, optional model and cwd after it), and each append overlay adds a `prompt_overlay_<n>` section, which Pi renders last. Only `replace_final` returns a prompt, which Pi sends as forced text.
 
 `replace_final` preserves configured bytes exactly at the `pi-modes` handler. A later `before_agent_start` extension may still modify them; provider-payload exactness requires control of the full extension chain.
 
-`/mode-preview` and `/mode-status` render the composed prompt with a copy of Pi's custom-base rendering. Its output is compatibility-tested against Pi's pinned host prompt builder with read, bash-only, hidden-reader and no-reader skill fixtures; the prompt the model receives comes from Pi's own builder either way. This release supports `@earendil-works/pi-ai`, `pi-coding-agent`, and `pi-tui` `>=1.1.0 <2.0.0`. Advance that range only with the parity canary and installed-artifact smoke passing.
+`/mode-preview` and `/mode-status` render the composed prompt with a copy of Pi's custom-base rendering. The preview reads the request model from the host each time, so it follows switches on Pi 1.10.0 and adds no model section on hosts that omit it. Its output is compatibility-tested against Pi's pinned host prompt builder with read, bash-only, hidden-reader and no-reader skill fixtures; the prompt the model receives comes from Pi's own builder either way. This release supports `@earendil-works/pi-ai`, `pi-coding-agent`, and `pi-tui` `>=1.1.0 <2.0.0`. Advance that range only with the parity canary and installed-artifact smoke passing.
 
 ## Drift-resistant state and observability
 
