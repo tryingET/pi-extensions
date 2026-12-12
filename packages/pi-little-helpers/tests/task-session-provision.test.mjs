@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
 import {
   chmodSync,
   existsSync,
@@ -410,7 +412,7 @@ test("profile refuses before any producer publication and writes nothing", (t) =
 });
 
 /** One reserved attempt for enrolled task 7, as launch leaves it before native admission. */
-function reservedAttempt(w, attempt = "retire-attempt-1") {
+function reservedAttempt(w, attempt = `retire-${randomUUID()}`) {
   const statePath = join(w.root, "state.json");
   const s = JSON.parse(readFileSync(statePath, "utf8"));
   s.attempts.push({
@@ -466,8 +468,15 @@ test("retire refuses without receipts, for an unknown attempt, and while a proce
     /retirement_statement_missing/,
   );
   assert.match(w.run("retire", "--attempt", "missing", ...receipts).stderr, /attempt_unknown/);
-  const viewer = spawn("/bin/sh", ["-c", "sleep 30; :", attempt], { stdio: "ignore" });
-  t.after(() => viewer.kill());
+  // Use one process, not a shell that can outlive its child or leave it behind.
+  const viewer = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)", attempt], {
+    stdio: "ignore",
+  });
+  const closed = once(viewer, "close");
+  t.after(async () => {
+    viewer.kill();
+    await closed;
+  });
   const busy = w.run("retire", "--attempt", attempt, ...receipts);
   assert.match(busy.stderr, /host_still_running/);
   assert.equal(readSnapshot(accountLocator()).attempts[0].hostClosed, false);

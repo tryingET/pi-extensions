@@ -7,7 +7,7 @@ import test from "node:test";
 import extension from "../../extensions/society-orchestrator.ts";
 import { createContextUsage, createSessionUsageManager, waitForFooterMatch } from "./helpers.mjs";
 
-test("session_start keeps routing in its notice while the footer shows fast and Git state", async () => {
+test("session_start keeps routing in its notice while the footer shows fast and Git state", async (t) => {
   const events = new Map();
   extension({
     async exec(command, args, options) {
@@ -92,6 +92,7 @@ test("session_start keeps routing in its notice while the footer shows fast and 
       },
     },
   );
+  t.after(() => footer.dispose());
   const rendered = await waitForFooterMatch(footer, 120, /⇡8/);
   assert.match(rendered, /orchestrator→ASC/);
   assert.match(rendered, /ctx 20k/);
@@ -122,7 +123,7 @@ test("session_start keeps routing in its notice while the footer shows fast and 
   assert.doesNotMatch(narrowRendered, /Vault(?:✓|✗)/);
 });
 
-test("session_start footer composes selected lightweight extension statuses when width allows", async () => {
+test("session_start footer composes selected lightweight extension statuses when width allows", async (t) => {
   const events = new Map();
   extension({
     registerTool() {},
@@ -182,6 +183,7 @@ test("session_start footer composes selected lightweight extension statuses when
     },
   );
 
+  t.after(() => footer.dispose());
   const rendered = footer.render(200)[0];
   assert.match(rendered, /rw 2\/2/);
   assert.match(rendered, /Society ctx✓/);
@@ -201,7 +203,21 @@ test("session_start footer composes selected lightweight extension statuses when
   assert.doesNotMatch(compactRendered, /stash 34/);
 });
 
-test("session_start footer refreshes vault health after startup drift", async () => {
+// With no Git executor the health clock is read only after the in-flight
+// probe settles. Freeze time inside the throttle window so polling cannot
+// start another reader while the test is about to write to the same vault.
+async function waitForStartupProbe(footer, clock) {
+  const deadline = performance.now() + 5_000;
+  while (performance.now() < deadline) {
+    const before = clock.mock.callCount();
+    footer.render(120);
+    if (clock.mock.callCount() > before) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.fail("footer startup probe did not settle before the fixture write");
+}
+
+test("session_start footer refreshes vault health after startup drift", async (t) => {
   const previousVaultDir = process.env.VAULT_DIR;
   const previousPiCompany = process.env.PI_COMPANY;
   const previousVaultCompany = process.env.VAULT_CURRENT_COMPANY;
@@ -220,7 +236,9 @@ test("session_start footer refreshes vault health after startup drift", async ()
   process.env.PI_COMPANY = "software";
   // pi-vault-client reads only VAULT_CURRENT_COMPANY.
   process.env.VAULT_CURRENT_COMPANY = "software";
-  process.env.PI_ORCH_FOOTER_HEALTH_REFRESH_MS = "0";
+  process.env.PI_ORCH_FOOTER_HEALTH_REFRESH_MS = "1000";
+  const clock = t.mock.method(Date, "now", () => 10_000);
+  let footer;
 
   try {
     const events = new Map();
@@ -253,7 +271,7 @@ test("session_start footer refreshes vault health after startup drift", async ()
     );
 
     assert.ok(footerFactory, "expected session_start to register a footer");
-    const footer = footerFactory(
+    footer = footerFactory(
       {
         requestRender() {
           rerenders += 1;
@@ -269,7 +287,7 @@ test("session_start footer refreshes vault health after startup drift", async ()
 
     const initial = footer.render(120)[0];
     assert.match(initial, /Vault✗/);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await waitForStartupProbe(footer, clock);
 
     execFileSync(
       "dolt",
@@ -299,10 +317,13 @@ test("session_start footer refreshes vault health after startup drift", async ()
       { cwd: tempVaultDir, stdio: "ignore" },
     );
 
+    clock.mock.restore(); // waitForFooterMatch uses real time for its deadline.
+    process.env.PI_ORCH_FOOTER_HEALTH_REFRESH_MS = "0";
     const refreshed = await waitForFooterMatch(footer, 120, /Vault✓/);
     assert.match(refreshed, /Vault✓/);
     assert.ok(rerenders >= 1, "expected footer health refresh to request a rerender");
   } finally {
+    footer?.dispose();
     if (previousVaultDir === undefined) {
       delete process.env.VAULT_DIR;
     } else {
@@ -403,15 +424,7 @@ test("session_start footer health retries respect the refresh interval", async (
     const initial = footer.render(120)[0];
     assert.match(initial, /Vault✗/);
 
-    // Wait for the non-blocking startup probe to settle on the empty vault before
-    // mutating the database and asserting retry-interval throttling.
-    const settleDeadline = performance.now() + 5_000;
-    while (performance.now() < settleDeadline) {
-      const beforeProbeCheck = clock.mock.callCount();
-      footer.render(120);
-      if (clock.mock.callCount() > beforeProbeCheck) break;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
+    await waitForStartupProbe(footer, clock);
 
     execFileSync(
       "dolt",
