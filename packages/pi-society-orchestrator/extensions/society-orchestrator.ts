@@ -61,7 +61,7 @@ import {
   registerWorkflowCommands,
   registerWorkflowTool,
 } from "../src/extension/workflow-adapter.ts";
-import { registerLoopContinuity, type LoopContinuitySource } from "../src/loops/continuity.ts";
+import { type LoopContinuitySource, registerLoopContinuity } from "../src/loops/continuity.ts";
 import { registerLoopCommands, registerLoopTools } from "../src/loops/engine.ts";
 import { AGENT_PROFILES } from "../src/runtime/agent-profiles.ts";
 import { autoSelectAgent, resolveAgentForTeam } from "../src/runtime/agent-routing.ts";
