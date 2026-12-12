@@ -61,6 +61,7 @@ import {
   registerWorkflowCommands,
   registerWorkflowTool,
 } from "../src/extension/workflow-adapter.ts";
+import { type LoopContinuitySource, registerLoopContinuity } from "../src/loops/continuity.ts";
 import { registerLoopCommands, registerLoopTools } from "../src/loops/engine.ts";
 import { AGENT_PROFILES } from "../src/runtime/agent-profiles.ts";
 import { autoSelectAgent, resolveAgentForTeam } from "../src/runtime/agent-routing.ts";
@@ -137,6 +138,7 @@ function writeEvidence(entry: EvidenceEntry, signal?: AbortSignal, cwd?: string)
 }
 
 export interface SocietyOrchestratorExtensionOptions {
+  loopContinuity?: LoopContinuitySource;
   autoresearchLiveRunner?: AutoresearchLiveSupervisionRunner;
   manifestCampaignSupervisor?: AutoresearchManifestCampaignSupervisor;
   selfHostingSupervisor?: AutoresearchSelfHostingSupervisor;
@@ -155,6 +157,7 @@ export interface SocietyOrchestratorExtensionOptions {
 // ============================================================================
 
 export default function (pi: ExtensionAPI, options: SocietyOrchestratorExtensionOptions = {}) {
+  if (options.loopContinuity) registerLoopContinuity(pi, options.loopContinuity);
   runtimeFooterExtension(pi);
   registerDirectionControllerReadbackTool(pi);
 
