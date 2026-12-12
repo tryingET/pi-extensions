@@ -100,8 +100,7 @@ export function createRuntimeRegistry(options = {}) {
   };
 }
 
-/** @type {RuntimeRegistry|null} */
-let globalRegistry = null;
+const GLOBAL_RUNTIME_REGISTRY_SYMBOL = Symbol.for("@tryinget/pi-runtime-registry/v1");
 
 /**
  * Get the global shared runtime registry instance.
@@ -109,15 +108,19 @@ let globalRegistry = null;
  * @returns {RuntimeRegistry}
  */
 export function getGlobalRuntimeRegistry() {
-  if (!globalRegistry) {
-    globalRegistry = createRuntimeRegistry({ ownerId: "global" });
+  const store = /** @type {Record<symbol, RuntimeRegistry | undefined>} */ (globalThis);
+  let registry = store[GLOBAL_RUNTIME_REGISTRY_SYMBOL];
+  if (!registry) {
+    registry = createRuntimeRegistry({ ownerId: "global" });
+    store[GLOBAL_RUNTIME_REGISTRY_SYMBOL] = registry;
   }
-  return globalRegistry;
+  return registry;
 }
 
 /**
  * Reset the global registry (for testing).
  */
 export function resetGlobalRuntimeRegistry() {
-  globalRegistry = null;
+  const store = /** @type {Record<symbol, RuntimeRegistry | undefined>} */ (globalThis);
+  delete store[GLOBAL_RUNTIME_REGISTRY_SYMBOL];
 }

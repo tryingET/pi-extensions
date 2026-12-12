@@ -23,6 +23,20 @@
  * }} EditorRegistryDiagnostics
  */
 
+const SHARED_TRIGGER_EDITOR_UI_SYMBOL = Symbol.for(
+  "@tryinget/pi-editor-registry.shared-trigger-editor-ui/v1",
+);
+
+function getMountedSharedEditorUis() {
+  const store = /** @type {Record<symbol, WeakSet<object> | undefined>} */ (globalThis);
+  let set = store[SHARED_TRIGGER_EDITOR_UI_SYMBOL];
+  if (!set) {
+    set = new WeakSet();
+    store[SHARED_TRIGGER_EDITOR_UI_SYMBOL] = set;
+  }
+  return set;
+}
+
 /**
  * @param {{ ownerId?: string }} [options]
  */
@@ -38,11 +52,19 @@ export function createEditorRegistry(options = {}) {
 
   return {
     /**
-     * @param {{ ctx: SessionContextLike, factory: Function, notifyMessage?: string }} params
+     * @param {{ ctx: SessionContextLike, factory: Function, notifyMessage?: string, sharedTriggerEditor?: boolean }} params
      */
     mount(params) {
       if (!params?.ctx?.hasUI || typeof params.ctx.ui?.setEditorComponent !== "function") {
         return false;
+      }
+
+      if (params.sharedTriggerEditor) {
+        const mountedUis = getMountedSharedEditorUis();
+        if (mountedUis.has(params.ctx.ui)) {
+          return false;
+        }
+        mountedUis.add(params.ctx.ui);
       }
 
       params.ctx.ui.setEditorComponent(params.factory);

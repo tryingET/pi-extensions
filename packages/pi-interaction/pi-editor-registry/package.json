@@ -10,6 +10,16 @@
       "types": "./index.d.ts",
       "import": "./index.js",
       "default": "./index.js"
+    },
+    "./registry": {
+      "types": "./src/editorRegistry.d.ts",
+      "import": "./src/editorRegistry.js",
+      "default": "./src/editorRegistry.js"
+    },
+    "./factory": {
+      "types": "./src/triggerEditorFactory.d.ts",
+      "import": "./src/triggerEditorFactory.js",
+      "default": "./src/triggerEditorFactory.js"
     }
   },
   "license": "SEE LICENSE IN LICENSE",

@@ -225,13 +225,10 @@
       "./extensions/codex-reset.ts",
       "./extensions/limits.ts",
       "./extensions/meta-usage-ledger.ts",
-      "./extensions/reset-inventory.ts",
       "./extensions/html-output-browser.ts",
-      "./extensions/package-update-notify.ts",
       "./extensions/session-presence.ts",
       "./extensions/sidequest.ts",
-      "./extensions/stash.ts",
-      "./dist/task-session/pi-tool.js"
+      "./extensions/stash.ts"
     ],
     "skills": [
       "./skills/task-session"

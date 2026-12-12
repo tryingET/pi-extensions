@@ -87,11 +87,7 @@ assert.ok(packageName.length > 0, "Tarball package.json missing name");
 const extensionEntries = tarballPackage.pi?.extensions;
 assert.deepEqual(
   extensionEntries,
-  [
-    "./extensions/society-orchestrator.ts",
-    "./extensions/telemetry-kes-adapter.ts",
-    "./extensions/release-evidence-ak-adapter.ts",
-  ],
+  ["./extensions/society-orchestrator.ts"],
   "Tarball pi.extensions composition drifted",
 );
 

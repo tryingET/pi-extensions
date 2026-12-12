@@ -8,9 +8,13 @@ export function createMetaUsageLedgerExtension(
 ): (pi: ExtensionAPI) => void {
   return (pi) => {
     pi.on("message_end", (event) => {
+      const message = event.message as MetaMessageLike | undefined;
+      if (!message || message.role !== "assistant" || message.provider !== "meta") {
+        return;
+      }
       // Ledger writes are best-effort local accounting; they must never break a turn.
       try {
-        recordMeta(event.message as MetaMessageLike);
+        recordMeta(message);
       } catch {
         // ignore: quota display is optional, the turn is not
       }

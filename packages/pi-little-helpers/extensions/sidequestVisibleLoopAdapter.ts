@@ -274,12 +274,22 @@ export function createSidequestVisibleLoopAdapter({
     visibleLoop: runVisibleLoopCommand,
     nexusLoop: (args: string | undefined, ctx: PiCommandContext) =>
       runVisibleLoopCommand(args, ctx, DEFAULT_NEXUS_LOOP_PROFILE),
-    visibleLoopChild: (args: string | undefined, ctx: PiCommandContext) =>
-      startVisibleLoopChildRunner(args, pi, ctx, options.env ?? process.env, {
+    visibleLoopChild: (args: string | undefined, ctx: PiCommandContext) => {
+      if (typeof pi.getActiveTools === "function" && typeof pi.setActiveTools === "function") {
+        const active = pi.getActiveTools();
+        if (!active.includes("visible_loop_child_complete")) {
+          const registered = pi.getAllTools?.().map((tool) => tool.name);
+          if (!registered || registered.includes("visible_loop_child_complete")) {
+            pi.setActiveTools([...active, "visible_loop_child_complete"]);
+          }
+        }
+      }
+      return startVisibleLoopChildRunner(args, pi, ctx, options.env ?? process.env, {
         continueInNewSession: createVisibleLoopContinuation(ctx),
         createPeerRuntime: options.createPeerRuntime,
         governedDeepReviewPreflight: options.governedDeepReviewPreflight,
-      }),
+      });
+    },
     visibleLoopChildComplete: async (args: string | undefined, ctx: PiCommandContext) => {
       await startVisibleLoopChildCompleteRunner(args, pi, ctx, options.env ?? process.env, {
         continueInNewSession: createVisibleLoopContinuation(ctx),

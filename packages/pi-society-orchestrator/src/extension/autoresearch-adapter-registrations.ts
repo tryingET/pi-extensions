@@ -12,24 +12,13 @@ import {
   createAutoresearchManifestCampaignToolResult,
   createAutoresearchSelfHostingToolResult,
 } from "../../extensions/autoresearch-tool-adapters.ts";
-import {
-  type AutoresearchLearningKesAdapterAction,
-  buildAutoresearchLearningKesAdapterResult,
-  loadAutoresearchLearningPacketWithSource,
-} from "../runtime/autoresearch-learning-kes-adapter.ts";
+import type { AutoresearchLearningKesAdapterAction } from "../runtime/autoresearch-learning-kes-adapter.ts";
 import type { AutoresearchManifestCampaignSupervisor } from "../runtime/autoresearch-manifest-campaign-supervision.ts";
 import type {
   AutoresearchLearningKesAdapterToolDetails,
   AutoresearchManifestCampaignSupervisionAction,
   AutoresearchManifestCampaignSupervisionToolDetails,
   AutoresearchSelfHostingSupervisionToolDetails,
-} from "../runtime/autoresearch-report-format.ts";
-import {
-  formatAutoresearchLearningKesAdapterReport,
-  formatAutoresearchManifestCampaignEvidenceReport,
-  formatAutoresearchManifestCampaignObservationReport,
-  formatAutoresearchSelfHostingEvidenceReport,
-  formatAutoresearchSelfHostingObservationReport,
 } from "../runtime/autoresearch-report-format.ts";
 import type {
   AutoresearchSelfHostingSupervisionAction,
@@ -45,8 +34,12 @@ function registerCompatTool(pi: ExtensionAPI, tool: CompatToolDefinition): void 
 }
 
 export interface AutoresearchAdapterRegistrationOptions {
-  manifestCampaignSupervisor: AutoresearchManifestCampaignSupervisor;
-  selfHostingSupervisor: AutoresearchSelfHostingSupervisor;
+  manifestCampaignSupervisor:
+    | AutoresearchManifestCampaignSupervisor
+    | (() => Promise<AutoresearchManifestCampaignSupervisor>);
+  selfHostingSupervisor:
+    | AutoresearchSelfHostingSupervisor
+    | (() => Promise<AutoresearchSelfHostingSupervisor>);
   autoresearchLearningKesPackageRoot: string;
 }
 
@@ -54,8 +47,19 @@ export function registerAutoresearchAdapterTools(
   pi: ExtensionAPI,
   options: AutoresearchAdapterRegistrationOptions,
 ): void {
-  const { manifestCampaignSupervisor, selfHostingSupervisor, autoresearchLearningKesPackageRoot } =
-    options;
+  const {
+    manifestCampaignSupervisor: manifestSupervisorOrGetter,
+    selfHostingSupervisor: selfHostingSupervisorOrGetter,
+    autoresearchLearningKesPackageRoot,
+  } = options;
+  const resolveManifestSupervisor = () =>
+    typeof manifestSupervisorOrGetter === "function"
+      ? manifestSupervisorOrGetter()
+      : Promise.resolve(manifestSupervisorOrGetter);
+  const resolveSelfHostingSupervisor = () =>
+    typeof selfHostingSupervisorOrGetter === "function"
+      ? selfHostingSupervisorOrGetter()
+      : Promise.resolve(selfHostingSupervisorOrGetter);
   // ===========================================================================
   // TOOL: autoresearch_manifest_campaign_supervision
   // ===========================================================================
@@ -95,6 +99,16 @@ export function registerAutoresearchAdapterTools(
         if (action === "record_evidence" && request.taskId === undefined) {
           throw new Error("record_evidence requires an exact taskId.");
         }
+        const [
+          manifestCampaignSupervisor,
+          {
+            formatAutoresearchManifestCampaignEvidenceReport,
+            formatAutoresearchManifestCampaignObservationReport,
+          },
+        ] = await Promise.all([
+          resolveManifestSupervisor(),
+          import("../runtime/autoresearch-report-format.ts"),
+        ]);
 
         if (action === "observe") {
           const observation = manifestCampaignSupervisor.observe({
@@ -238,6 +252,16 @@ export function registerAutoresearchAdapterTools(
         if (action === "record_evidence" && request.taskId === undefined) {
           throw new Error("record_evidence requires an exact taskId.");
         }
+        const [
+          selfHostingSupervisor,
+          {
+            formatAutoresearchSelfHostingEvidenceReport,
+            formatAutoresearchSelfHostingObservationReport,
+          },
+        ] = await Promise.all([
+          resolveSelfHostingSupervisor(),
+          import("../runtime/autoresearch-report-format.ts"),
+        ]);
 
         if (action === "observe") {
           const observation = selfHostingSupervisor.observe({
@@ -369,6 +393,13 @@ export function registerAutoresearchAdapterTools(
         if (!request.packetPath || request.packetPath.trim().length === 0) {
           throw new Error("autoresearch_learning_kes_adapter requires packetPath.");
         }
+        const [
+          { buildAutoresearchLearningKesAdapterResult, loadAutoresearchLearningPacketWithSource },
+          { formatAutoresearchLearningKesAdapterReport },
+        ] = await Promise.all([
+          import("../runtime/autoresearch-learning-kes-adapter.ts"),
+          import("../runtime/autoresearch-report-format.ts"),
+        ]);
         const loadedPacket = loadAutoresearchLearningPacketWithSource(request.packetPath);
         const result = buildAutoresearchLearningKesAdapterResult({
           packageRoot: autoresearchLearningKesPackageRoot,

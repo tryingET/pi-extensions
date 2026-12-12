@@ -61,7 +61,6 @@ const { pathToFileURL } = require("node:url");
   const expectedExtensionEntries = [
     "./extensions/code-block-picker.ts",
     "./extensions/html-output-browser.ts",
-    "./extensions/package-update-notify.ts",
     "./extensions/session-presence.ts",
     "./extensions/sidequest.ts",
     "./extensions/stash.ts",

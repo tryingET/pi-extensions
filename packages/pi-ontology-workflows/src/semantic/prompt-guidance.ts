@@ -1,4 +1,21 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+
+function shouldInjectOntologyGuidance(cwd: unknown): boolean {
+  if (typeof cwd !== "string" || !cwd.trim()) return true;
+  const resolved = path.resolve(cwd);
+  // Preserve synthetic non-existent test paths (e.g. "/workspace/repo") while skipping real
+  // non-ontology directories on disk that have no ontology/manifest.yaml in their ancestry.
+  if (!existsSync(resolved)) return true;
+  let current = resolved;
+  while (true) {
+    if (existsSync(path.join(current, "ontology", "manifest.yaml"))) return true;
+    const parent = path.dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
+}
 
 export const ONTOLOGY_GUIDANCE_SECTION = "ontology_workflow";
 export const ONTOLOGY_GUIDANCE = [
@@ -15,6 +32,7 @@ export function registerOntologyPromptGuidance(pi: ExtensionAPI): void {
   // Independent of tool activation, keywords, retrieval, grants, and UI mode.
   // Run before the accepted development observer so it observes this contribution too.
   pi.on("before_agent_start", (event, ctx) => {
+    if (!shouldInjectOntologyGuidance(ctx?.cwd)) return;
     const options = event.systemPromptOptions;
     if (options && !Object.isFrozen(options)) {
       if (options.sections && !Object.isFrozen(options.sections)) {

@@ -65,9 +65,9 @@ import { registerLoopCommands, registerLoopTools } from "../src/loops/engine.ts"
 import { AGENT_PROFILES } from "../src/runtime/agent-profiles.ts";
 import { autoSelectAgent, resolveAgentForTeam } from "../src/runtime/agent-routing.ts";
 import { resolveAkPath } from "../src/runtime/ak.ts";
-import { AutoresearchManifestCampaignSupervisor } from "../src/runtime/autoresearch-manifest-campaign-supervision.ts";
-import { AutoresearchSelfHostingSupervisor } from "../src/runtime/autoresearch-self-hosting-supervision.ts";
-import { AutoresearchLiveSupervisionRunner } from "../src/runtime/autoresearch-supervisor-runner.ts";
+import type { AutoresearchManifestCampaignSupervisor } from "../src/runtime/autoresearch-manifest-campaign-supervision.ts";
+import type { AutoresearchSelfHostingSupervisor } from "../src/runtime/autoresearch-self-hosting-supervision.ts";
+import type { AutoresearchLiveSupervisionRunner } from "../src/runtime/autoresearch-supervisor-runner.ts";
 import {
   getBoundaryTelemetryStats,
   getLatestBoundaryTelemetryFailure,
@@ -167,24 +167,46 @@ export default function (pi: ExtensionAPI, options: SocietyOrchestratorExtension
   }
 
   const subagentExecutor = createOrchestratorSubagentExecutor({ sessionsDir });
-  const autoresearchLiveRunner =
-    options.autoresearchLiveRunner ||
-    new AutoresearchLiveSupervisionRunner({
-      akPath: AGENT_KERNEL,
-      societyDb: SOCIETY_DB,
-    });
-  const manifestCampaignSupervisor =
-    options.manifestCampaignSupervisor ||
-    new AutoresearchManifestCampaignSupervisor({
-      akPath: AGENT_KERNEL,
-      societyDb: SOCIETY_DB,
-    });
-  const selfHostingSupervisor =
-    options.selfHostingSupervisor ||
-    new AutoresearchSelfHostingSupervisor({
-      akPath: AGENT_KERNEL,
-      societyDb: SOCIETY_DB,
-    });
+  let cachedLiveRunner = options.autoresearchLiveRunner;
+  const getAutoresearchLiveRunner = async (): Promise<AutoresearchLiveSupervisionRunner> => {
+    if (!cachedLiveRunner) {
+      const { AutoresearchLiveSupervisionRunner } = await import(
+        "../src/runtime/autoresearch-supervisor-runner.ts"
+      );
+      cachedLiveRunner = new AutoresearchLiveSupervisionRunner({
+        akPath: AGENT_KERNEL,
+        societyDb: SOCIETY_DB,
+      });
+    }
+    return cachedLiveRunner;
+  };
+  let cachedManifestSupervisor = options.manifestCampaignSupervisor;
+  const getManifestCampaignSupervisor =
+    async (): Promise<AutoresearchManifestCampaignSupervisor> => {
+      if (!cachedManifestSupervisor) {
+        const { AutoresearchManifestCampaignSupervisor } = await import(
+          "../src/runtime/autoresearch-manifest-campaign-supervision.ts"
+        );
+        cachedManifestSupervisor = new AutoresearchManifestCampaignSupervisor({
+          akPath: AGENT_KERNEL,
+          societyDb: SOCIETY_DB,
+        });
+      }
+      return cachedManifestSupervisor;
+    };
+  let cachedSelfHostingSupervisor = options.selfHostingSupervisor;
+  const getSelfHostingSupervisor = async (): Promise<AutoresearchSelfHostingSupervisor> => {
+    if (!cachedSelfHostingSupervisor) {
+      const { AutoresearchSelfHostingSupervisor } = await import(
+        "../src/runtime/autoresearch-self-hosting-supervision.ts"
+      );
+      cachedSelfHostingSupervisor = new AutoresearchSelfHostingSupervisor({
+        akPath: AGENT_KERNEL,
+        societyDb: SOCIETY_DB,
+      });
+    }
+    return cachedSelfHostingSupervisor;
+  };
   const tsQualityReleaseWorkflowRunner =
     options.tsQualityReleaseWorkflowRunner || new TsQualityReleaseWorkflowRunner();
   const autoresearchLearningKesPackageRoot = path.resolve(
@@ -648,11 +670,11 @@ This is cognitive-first dispatch — think about HOW to think before acting.`,
     },
   });
 
-  registerAutoresearchLiveSupervisionTool(pi, autoresearchLiveRunner);
+  registerAutoresearchLiveSupervisionTool(pi, getAutoresearchLiveRunner);
 
   registerAutoresearchAdapterTools(pi, {
-    manifestCampaignSupervisor,
-    selfHostingSupervisor,
+    manifestCampaignSupervisor: getManifestCampaignSupervisor,
+    selfHostingSupervisor: getSelfHostingSupervisor,
     autoresearchLearningKesPackageRoot,
   });
 

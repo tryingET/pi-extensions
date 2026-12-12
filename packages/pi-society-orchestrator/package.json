@@ -75,9 +75,7 @@
   ],
   "pi": {
     "extensions": [
-      "./extensions/society-orchestrator.ts",
-      "./extensions/telemetry-kes-adapter.ts",
-      "./extensions/release-evidence-ak-adapter.ts"
+      "./extensions/society-orchestrator.ts"
     ],
     "prompts": [
       "./prompts"

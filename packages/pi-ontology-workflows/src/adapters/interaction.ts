@@ -2,8 +2,10 @@
 // read_when:
 //   - "changing interactive ontology pickers, editor mounting, candidate previews, or scope parsing."
 
-import type { CustomEditor, ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { createEditorRegistry, TriggerEditor } from "@tryinget/pi-editor-registry";
+import { CustomEditor, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { SelectList } from "@earendil-works/pi-tui";
+import { createTriggerEditorClass } from "@tryinget/pi-editor-registry/factory";
+import { createEditorRegistry } from "@tryinget/pi-editor-registry/registry";
 import { registerPickerInteraction, splitQueryAndContext } from "@tryinget/pi-trigger-adapter";
 import {
   ONTOLOGY_SCOPES,
@@ -20,6 +22,12 @@ const ENABLED_ENV = "PI_ONTOLOGY_INTERACTION_ENABLED";
 const LEGACY_MODE_ENV = "PI_ONTOLOGY_INTERACTION_LEGACY_MODE";
 
 const editorRegistry = createEditorRegistry({ ownerId: "@tryinget/pi-ontology-workflows" });
+let cachedTriggerEditorClass: ReturnType<typeof createTriggerEditorClass> | undefined;
+
+function getTriggerEditorClass() {
+  cachedTriggerEditorClass ??= createTriggerEditorClass(CustomEditor, SelectList);
+  return cachedTriggerEditorClass;
+}
 
 export interface OntologyInteractionDeps {
   files: FilesPort;
@@ -54,8 +62,10 @@ export function registerOntologyInteractionRuntime(
 
     editorRegistry.mount({
       ctx,
+      sharedTriggerEditor: true,
       factory: (tui: unknown, theme: unknown, keybindings: unknown) => {
-        return new TriggerEditor(tui, theme, keybindings, pi, ctx.ui, {
+        const TriggerEditorClass = getTriggerEditorClass();
+        return new TriggerEditorClass(tui, theme, keybindings, pi, ctx.ui, {
           cwd: ctx.cwd,
           sessionKey: `ontology-workflows:${ctx.cwd}`,
         }) as unknown as CustomEditor;

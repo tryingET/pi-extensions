@@ -31,8 +31,8 @@ required_files=(
   "scripts/validate-structure.sh"
   "scripts/validate-structure.mjs"
   "scripts/quality-gate.sh"
-  "prompts/implementation-planning.md"
-  "prompts/security-review.md"
+  "prompts/eval-kernel-implementation-planning.md"
+  "prompts/eval-kernel-security-review.md"
 )
 
 required_dirs=(

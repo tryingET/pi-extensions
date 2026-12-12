@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import childProcess from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -49,6 +49,8 @@ test("stock Pi keeps the Decision 89/98 development observers inactive with a st
   const scratch = mkdtempSync(path.join(tmpdir(), "ak6847-stock-pi11-"));
   t.after(() => rmSync(scratch, { recursive: true, force: true }));
   const cwd = scratch;
+  mkdirSync(path.join(cwd, "ontology"), { recursive: true });
+  writeFileSync(path.join(cwd, "ontology", "manifest.yaml"), "name: ak6847-fixture\n", "utf8");
   const agentDir = path.join(scratch, "agent");
   const settingsManager = SettingsManager.inMemory({});
   let observedCtx: Record<string, unknown> | undefined;

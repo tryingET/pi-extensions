@@ -12,40 +12,11 @@ import {
   createAutoresearchLiveToolResult,
   validateAutoresearchLiveIdentity,
 } from "../../extensions/autoresearch-tool-adapters.ts";
-import { observeAutoresearchLevel4Dashboard } from "../runtime/autoresearch-level4-dashboard-observation.ts";
 import type {
   AutoresearchLiveSupervisionAction,
   AutoresearchLiveSupervisionToolDetails,
 } from "../runtime/autoresearch-report-format.ts";
-import {
-  formatAutoresearchCampaignStartUnderSupervisionReport,
-  formatAutoresearchCandidateWavePlanReport,
-  formatAutoresearchCandidateWaveReviewReport,
-  formatAutoresearchLevel3AuthorizedFinalizerCleanupPlanReport,
-  formatAutoresearchLevel3ManifestPreflightReport,
-  formatAutoresearchLevel3MatrixCellExecutorReport,
-  formatAutoresearchLevel3MatrixCellRunnerReport,
-  formatAutoresearchLevel3MeasureExportReviewPlanReport,
-  formatAutoresearchLevel3SliceSequenceDryRunReport,
-  formatAutoresearchLevel3VisibleCandidateLifecyclePlanReport,
-  formatAutoresearchLevel4CampaignRunnerReport,
-  formatAutoresearchLiveMissingSession,
-  formatAutoresearchLivePollExtras,
-  formatAutoresearchLiveSessionList,
-  formatAutoresearchLiveSessionReport,
-  formatAutoresearchLiveStartReport,
-  formatAutoresearchLiveStopReport,
-  formatAutoresearchMatrixCampaignPlanReport,
-  formatAutoresearchMatrixCampaignReviewReport,
-  formatAutoresearchMatrixCampaignRunnerCheckpointReport,
-  formatAutoresearchMatrixCampaignRunnerContractReport,
-  formatAutoresearchPostFaninFinalizerReport,
-} from "../runtime/autoresearch-report-format.ts";
-import {
-  type AutoresearchLiveSupervisionRunner,
-  describeAutoresearchLiveNextStep,
-  runAutoresearchLevel4CampaignRunner,
-} from "../runtime/autoresearch-supervisor-runner.ts";
+import type { AutoresearchLiveSupervisionRunner } from "../runtime/autoresearch-supervisor-runner.ts";
 
 type CompatToolDefinition = Omit<Parameters<ExtensionAPI["registerTool"]>[0], "parameters"> & {
   parameters?: unknown;
@@ -57,8 +28,14 @@ function registerCompatTool(pi: ExtensionAPI, tool: CompatToolDefinition): void 
 
 export function registerAutoresearchLiveSupervisionTool(
   pi: ExtensionAPI,
-  autoresearchLiveRunner: AutoresearchLiveSupervisionRunner,
+  autoresearchLiveRunnerOrGetter:
+    | AutoresearchLiveSupervisionRunner
+    | (() => Promise<AutoresearchLiveSupervisionRunner>),
 ): void {
+  const resolveAutoresearchLiveRunner = () =>
+    typeof autoresearchLiveRunnerOrGetter === "function"
+      ? autoresearchLiveRunnerOrGetter()
+      : Promise.resolve(autoresearchLiveRunnerOrGetter);
   // ===========================================================================
   // TOOL: autoresearch_live_supervision
   // ===========================================================================
@@ -478,6 +455,40 @@ export function registerAutoresearchLiveSupervisionTool(
       ),
     }),
     async execute(_toolCallId, params, signal) {
+      const [
+        autoresearchLiveRunner,
+        { observeAutoresearchLevel4Dashboard },
+        {
+          formatAutoresearchCampaignStartUnderSupervisionReport,
+          formatAutoresearchCandidateWavePlanReport,
+          formatAutoresearchCandidateWaveReviewReport,
+          formatAutoresearchLevel3AuthorizedFinalizerCleanupPlanReport,
+          formatAutoresearchLevel3ManifestPreflightReport,
+          formatAutoresearchLevel3MatrixCellExecutorReport,
+          formatAutoresearchLevel3MatrixCellRunnerReport,
+          formatAutoresearchLevel3MeasureExportReviewPlanReport,
+          formatAutoresearchLevel3SliceSequenceDryRunReport,
+          formatAutoresearchLevel3VisibleCandidateLifecyclePlanReport,
+          formatAutoresearchLevel4CampaignRunnerReport,
+          formatAutoresearchLiveMissingSession,
+          formatAutoresearchLivePollExtras,
+          formatAutoresearchLiveSessionList,
+          formatAutoresearchLiveSessionReport,
+          formatAutoresearchLiveStartReport,
+          formatAutoresearchLiveStopReport,
+          formatAutoresearchMatrixCampaignPlanReport,
+          formatAutoresearchMatrixCampaignReviewReport,
+          formatAutoresearchMatrixCampaignRunnerCheckpointReport,
+          formatAutoresearchMatrixCampaignRunnerContractReport,
+          formatAutoresearchPostFaninFinalizerReport,
+        },
+        { describeAutoresearchLiveNextStep, runAutoresearchLevel4CampaignRunner },
+      ] = await Promise.all([
+        resolveAutoresearchLiveRunner(),
+        import("../runtime/autoresearch-level4-dashboard-observation.ts"),
+        import("../runtime/autoresearch-report-format.ts"),
+        import("../runtime/autoresearch-supervisor-runner.ts"),
+      ]);
       const {
         action: requestedAction,
         taskId,

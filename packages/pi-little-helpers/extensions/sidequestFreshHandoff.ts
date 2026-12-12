@@ -3,9 +3,9 @@
 //   - changing /fresh-handoff, fresh_handoff_spawn, bounded Git/AK readback, or clean-session launch semantics.
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import {
-  generateSessionCompactionHandoffPrompt,
-  type SessionCompactionHandoffGenerationContext,
+import type {
+  generateSessionCompactionHandoffPrompt as GenerateSessionCompactionHandoffPromptFn,
+  SessionCompactionHandoffGenerationContext,
 } from "@tryinget/pi-session-compaction/handoff-generation";
 import type { PiToolContext } from "./sidequestContracts.ts";
 import type { ExecRunner } from "./sidequestGhostty.ts";
@@ -24,7 +24,7 @@ const HANDOFF_RUNTIME_READ_MAX_BYTES = 12 * 1024;
 type PiCommandContext = Parameters<Parameters<ExtensionAPI["registerCommand"]>[1]["handler"]>[1];
 
 export type SidequestCommandHandlerOptions = SidequestLaunchOptions & {
-  generateHandoffPrompt?: typeof generateSessionCompactionHandoffPrompt;
+  generateHandoffPrompt?: typeof GenerateSessionCompactionHandoffPromptFn;
 };
 
 export type FreshHandoffOutcome =
@@ -124,7 +124,10 @@ export function createFreshHandoffExecutor({
     };
     notify("fresh-handoff: capturing live Git/AK readback…", "info");
     const runtimeContext = await collectRuntimeContext({ pi, options, cwd });
-    const generator = options.generateHandoffPrompt ?? generateSessionCompactionHandoffPrompt;
+    const generator =
+      options.generateHandoffPrompt ??
+      (await import("@tryinget/pi-session-compaction/handoff-generation"))
+        .generateSessionCompactionHandoffPrompt;
     const model = (commandContext as { model?: { provider?: string; id?: string } }).model;
     const modelLabel =
       model?.provider && model?.id ? `${model.provider}/${model.id}` : "the active model";

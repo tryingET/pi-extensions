@@ -13,8 +13,8 @@ function catalogToolNames() {
   return CATALOG.flatMap((bundle) => bundle.profiles.flatMap((profile) => profile.tools));
 }
 
-test("Feature: session_closeout is always-active, not hotloaded", () => {
-  assert.ok(ALWAYS_ACTIVE_TOOLS.includes("session_closeout"));
+test("Feature: session_closeout is discoverable via session-introspection instead of always-active", () => {
+  assert.equal(ALWAYS_ACTIVE_TOOLS.includes("session_closeout"), false);
   const introspection = CATALOG.find((bundle) => bundle.id === "session-introspection");
   assert.ok(introspection?.profiles[0]?.tools.includes("session_closeout"));
 });
@@ -136,15 +136,18 @@ test("session start enforces standard active profile", async () => {
   assert.deepEqual(harness.activeTools, ALWAYS_ACTIVE_TOOLS);
 });
 
-test("session start activates registered SCI reads while keeping check workflows latent", async () => {
+test("session start keeps SCI reads and check workflows latent until activated via toolbox", async () => {
   const harness = createHarness();
   harness.setActiveTools(["read", "rename_safely"]);
 
   await harness.runEvent("session_start");
 
-  assert.equal(harness.activeTools.includes("explore_symbol_impact"), true);
-  assert.equal(harness.activeTools.includes("locate_confirm_definition"), true);
-  for (const tool of ["preview_patch_checks", "rename_safely"]) {
+  for (const tool of [
+    "explore_symbol_impact",
+    "locate_confirm_definition",
+    "preview_patch_checks",
+    "rename_safely",
+  ]) {
     assert.equal(harness.activeTools.includes(tool), false);
   }
 });
@@ -428,17 +431,17 @@ test("activation accepts host ordering differences after semantic set verificati
 
 test("activation continuation includes baseline-only tools repaired by the verified mutation", async () => {
   const harness = createHarness();
-  harness.setActiveTools(ALWAYS_ACTIVE_TOOLS.filter((tool) => tool !== "loop_execute"));
+  harness.setActiveTools(ALWAYS_ACTIVE_TOOLS.filter((tool) => tool !== "vault_retrieve"));
   const result = await executeToolbox(harness.tools.get("toolbox"), {
     action: "activate",
-    tools: ["context_plan"],
+    tools: ["vault_query"],
   });
 
   assert.equal(result.details.ok, true);
   assert.deepEqual(result.details.requestedNewTools, []);
-  assert.deepEqual(result.details.activatedNewTools, ["loop_execute"]);
+  assert.deepEqual(result.details.activatedNewTools, ["vault_retrieve"]);
   assert.equal(result.details.continuation.queued, true);
-  assert.deepEqual(harness.sentMessages[0].message.details.activatedTools, ["loop_execute"]);
+  assert.deepEqual(harness.sentMessages[0].message.details.activatedTools, ["vault_retrieve"]);
 });
 
 test("activation returns the retained pinned lease rather than a shorter proposal", async () => {
@@ -677,7 +680,7 @@ test("catalog isolates direction-controller readback in the exact orchestrator r
 
 test("orchestrator read selection stays exact while foundational baseline repair stays separate", async () => {
   const harness = createHarness();
-  harness.setActiveTools(ALWAYS_ACTIVE_TOOLS.filter((tool) => tool !== "loop_execute"));
+  harness.setActiveTools(ALWAYS_ACTIVE_TOOLS.filter((tool) => tool !== "vault_retrieve"));
   const result = await executeToolbox(harness.tools.get("toolbox"), {
     action: "activate",
     bundle: "orchestrator",
@@ -690,11 +693,14 @@ test("orchestrator read selection stays exact while foundational baseline repair
   assert.equal(result.details.acknowledgementSemantics, "not-required");
   assert.deepEqual(result.details.activated, ORCHESTRATOR_READ_TOOLS);
   assert.deepEqual(result.details.requestedNewTools, ORCHESTRATOR_READ_TOOLS);
-  assert.deepEqual(result.details.activatedNewTools, ["loop_execute", ...ORCHESTRATOR_READ_TOOLS]);
+  assert.deepEqual(result.details.activatedNewTools, [
+    "vault_retrieve",
+    ...ORCHESTRATOR_READ_TOOLS,
+  ]);
   const gated = orchestratorProfile("orchestrator-gated");
   assert.deepEqual(
     result.details.activatedNewTools.filter(
-      (tool) => tool !== "loop_execute" && gated.tools.includes(tool),
+      (tool) => tool !== "vault_retrieve" && gated.tools.includes(tool),
     ),
     [],
   );
@@ -795,6 +801,7 @@ test("catalog includes context-packer read profile", async () => {
     /Activated tools: context_plan, context_pack, context_dogfood_evaluate, context_dogfood_summarize/,
   );
   assert.deepEqual(result.details.activatedNewTools, [
+    "context_plan",
     "context_pack",
     "context_dogfood_evaluate",
     "context_dogfood_summarize",
@@ -831,9 +838,11 @@ test("catalog routes composite-first SCI read and risk-gated snapshot profiles",
     bundle: "sci",
     profile: "read",
   });
-  assert.deepEqual(activated.details.activatedNewTools, []);
-  assert.equal(activated.details.continuation.queued, false);
-  assert.equal(activated.details.continuation.reason, "active-set-unchanged");
+  assert.deepEqual(activated.details.activatedNewTools, [
+    "explore_symbol_impact",
+    "locate_confirm_definition",
+  ]);
+  assert.equal(activated.details.continuation.queued, true);
 
   const refused = await executeToolbox(harness.tools.get("toolbox"), {
     action: "activate",
