@@ -211,6 +211,10 @@ function refreshFooterHealth(state: FooterHealthState, cwd?: string, tui?: Foote
   const previousHealth = summarizeFooterHealth(state.latestToolsResult);
   state.lastProbeAt = Date.now();
   state.probeInFlight = (async () => {
+    // Even dynamic import can resolve and compile synchronously. Reserve the
+    // probe now, but yield the mount/render turn before entering the loader.
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    if (state.disposed) return;
     let nextToolsResult: CognitiveToolsResult;
     try {
       nextToolsResult = await listCognitiveTools({ cwd });

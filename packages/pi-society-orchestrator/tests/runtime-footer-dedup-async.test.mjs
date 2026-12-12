@@ -2,6 +2,7 @@
 // read_when:
 //   - "Changing runtime-footer registration guards or async Vault health probing."
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
 import runtimeFooterExtension from "../extensions/runtime-footer.ts";
 import societyOrchestratorExtension from "../extensions/society-orchestrator.ts";
@@ -51,6 +52,51 @@ test("runtime-footer deduplicates across distinct ExtensionAPI wrappers sharing 
     1,
     `expected /runtime-status registered once, got ${runtimeStatusCount}`,
   );
+});
+
+test("disposed before the first event-loop turn skips Vault resolution on mount and render", async (t) => {
+  const resolutions = [];
+  const hooks = registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier === "@tryinget/pi-vault-client/prompt-plane") resolutions.push(specifier);
+      return next(specifier, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+  const { pi, handlers } = makeSharedBusPi({
+    on() {
+      return () => {};
+    },
+    emit() {},
+  });
+  runtimeFooterExtension(pi);
+  let factory;
+  await handlers.get("session_start")[0](
+    {},
+    {
+      cwd: "/tmp",
+      hasUI: true,
+      ui: {
+        notify() {},
+        setFooter(value) {
+          factory = value;
+        },
+      },
+    },
+  );
+  const footer = factory(
+    { requestRender() {} },
+    { fg: (_, text) => text },
+    { getExtensionStatuses: () => new Map(), getGitBranch: () => null },
+  );
+  try {
+    footer.render(120);
+    footer.render(120);
+  } finally {
+    footer.dispose();
+  }
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(resolutions, []);
 });
 
 test("runtime-footer session_start mounts footer immediately without blocking on Dolt", async () => {
