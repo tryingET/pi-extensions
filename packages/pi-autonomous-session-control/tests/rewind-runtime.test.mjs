@@ -501,6 +501,8 @@ test("retention failure warns and reports the unchanged observed store head", as
     );
 
     assert.equal(await getStoreHead(gitHarness.git), previousStoreHead);
+    await harness.commands.get("asc-rewind-status").handler("", harness.ctx);
+    assert.equal(await getStoreHead(gitHarness.git), previousStoreHead);
     assert.ok(
       harness.notifications.some(
         (notification) =>
@@ -508,7 +510,6 @@ test("retention failure warns and reports the unchanged observed store head", as
           notification.message.includes("ASC rewind retention failed closed"),
       ),
     );
-    await harness.commands.get("asc-rewind-status").handler("", harness.ctx);
     assert.match(harness.notifications.at(-1).message, /retention: failed/);
     assert.match(
       harness.notifications.at(-1).message,

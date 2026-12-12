@@ -49,10 +49,5 @@ export default function promptTemplateExecutionExtension(pi) {
       );
       return;
     }
-
-    ctx.ui?.notify?.(
-      `prompt-template-execution registered ${plan.commands.length} prompt command(s)`,
-      "info",
-    );
   });
 }

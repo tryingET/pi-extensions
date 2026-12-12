@@ -584,11 +584,17 @@ export function createVaultPromptPlaneRuntime(options = {}) {
       const limit = Number.isFinite(request.limit)
         ? Math.max(1, Math.min(MAX_VAULT_QUERY_LIMIT, Math.floor(request.limit)))
         : MAX_VAULT_QUERY_LIMIT;
-      const result = runtime.queryTemplatesDetailed(request.filters || {}, limit, false, {
-        currentCompany: companyContext.currentCompany,
-        cwd: ctx.cwd,
-        requireExplicitCompany: true,
-      });
+      const result = runtime.queryTemplatesDetailedAsync
+        ? await runtime.queryTemplatesDetailedAsync(request.filters || {}, limit, false, {
+            currentCompany: companyContext.currentCompany,
+            cwd: ctx.cwd,
+            requireExplicitCompany: true,
+          })
+        : runtime.queryTemplatesDetailed(request.filters || {}, limit, false, {
+            currentCompany: companyContext.currentCompany,
+            cwd: ctx.cwd,
+            requireExplicitCompany: true,
+          });
       if (!result.ok) {
         return listBlocked(result.error);
       }

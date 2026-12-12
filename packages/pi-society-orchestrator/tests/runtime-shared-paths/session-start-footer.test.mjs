@@ -403,6 +403,16 @@ test("session_start footer health retries respect the refresh interval", async (
     const initial = footer.render(120)[0];
     assert.match(initial, /Vault✗/);
 
+    // Wait for the non-blocking startup probe to settle on the empty vault before
+    // mutating the database and asserting retry-interval throttling.
+    const settleDeadline = performance.now() + 5_000;
+    while (performance.now() < settleDeadline) {
+      const beforeProbeCheck = clock.mock.callCount();
+      footer.render(120);
+      if (clock.mock.callCount() > beforeProbeCheck) break;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
     execFileSync(
       "dolt",
       [

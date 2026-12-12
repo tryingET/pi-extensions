@@ -1,11 +1,17 @@
 import type { ExtensionContext, SessionEntry } from "@earendil-works/pi-coding-agent";
+import { captureWorktreeTree, commitExists, getCommitTreeSha } from "./git-snapshot.ts";
 import { getStoreHead, rewriteStoreToLiveSetDetailed } from "./keepalive-store.ts";
 import { planRetentionLiveSet, type RewindLedgerReference } from "./retention.ts";
 import {
   type ActiveRewindLeaseHead,
   publishAndCollectActiveRewindLeases,
 } from "./retention-leases.ts";
-import { notify, type RewindRuntimeState, updateStatus } from "./runtime-state.ts";
+import {
+  applyCurrentExactState,
+  notify,
+  type RewindRuntimeState,
+  updateStatus,
+} from "./runtime-state.ts";
 import {
   ASC_REWIND_OP_CUSTOM_TYPE,
   ASC_REWIND_TURN_CUSTOM_TYPE,
@@ -26,6 +32,7 @@ export interface RewindRuntimeRetentionOptions {
   maxAgeDays?: number;
   pinnedCommitShas?: string[];
   now?: () => number;
+  beforeDeferredStartupWarmup?: () => Promise<void> | void;
 }
 
 export interface ResolvedRewindRetentionConfig {
@@ -33,6 +40,7 @@ export interface ResolvedRewindRetentionConfig {
   maxAgeDays: number;
   pinnedCommitShas: string[];
   now: () => number;
+  beforeDeferredStartupWarmup?: () => Promise<void> | void;
 }
 
 export interface RewindRetentionExecution {
@@ -174,6 +182,7 @@ export function resolveRewindRetentionConfig(
     maxAgeDays,
     pinnedCommitShas,
     now: options.now ?? Date.now,
+    beforeDeferredStartupWarmup: options.beforeDeferredStartupWarmup,
   };
 }
 
@@ -377,4 +386,47 @@ export async function runRuntimeRetentionForState(
     notify(ctx, `ASC rewind retention failed closed: ${state.retention.error}`, "warning");
   }
   updateStatus(ctx, state);
+}
+
+export async function flushDeferredStartupWarmup(state: RewindRuntimeState): Promise<void> {
+  if (state.pendingStartupWork) {
+    await state.pendingStartupWork;
+  }
+}
+
+export function scheduleDeferredStartupWarmup(
+  ctx: ExtensionContext,
+  state: RewindRuntimeState,
+  retentionConfig: ResolvedRewindRetentionConfig,
+): void {
+  const generation = state.startupGeneration;
+  if (!state.isGitRepo || !state.git) {
+    state.pendingStartupWork = undefined;
+    return;
+  }
+  const git = state.git;
+  let work: Promise<void> | undefined;
+  work = (async () => {
+    try {
+      await retentionConfig.beforeDeferredStartupWarmup?.();
+      if (state.startupGeneration !== generation || !state.isGitRepo || state.git !== git) return;
+      if (state.currentCommitSha && (await commitExists(git, state.currentCommitSha))) {
+        const worktreeSnapshot = await captureWorktreeTree(git);
+        if (state.startupGeneration !== generation) return;
+        const currentTreeSha = await getCommitTreeSha(git, state.currentCommitSha);
+        if (state.startupGeneration === generation && worktreeSnapshot.treeSha === currentTreeSha) {
+          applyCurrentExactState(state, state.currentCommitSha, currentTreeSha);
+        }
+      }
+      if (state.startupGeneration !== generation) return;
+      await runRuntimeRetentionForState(ctx, state, retentionConfig);
+    } catch {
+      // Best-effort background warmup; subsequent turns/commands recover synchronously.
+    } finally {
+      if (state.pendingStartupWork === work) {
+        state.pendingStartupWork = undefined;
+      }
+    }
+  })();
+  state.pendingStartupWork = work;
 }

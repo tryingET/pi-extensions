@@ -589,6 +589,12 @@ export interface VaultRuntime {
     includeContent: boolean,
     context?: VaultExecutionContext,
   ) => VaultResult<Template[]>;
+  queryTemplatesDetailedAsync?: (
+    filters: VaultQueryFilters,
+    limit: number,
+    includeContent: boolean,
+    context?: VaultExecutionContext,
+  ) => Promise<VaultResult<Template[]>>;
   retrieveByNames: (
     names: string[],
     includeContent: boolean,

@@ -184,12 +184,19 @@ function createHarness() {
   return { runtime, eventHandlers, tools, sentMessages };
 }
 
+async function flushBackgroundStartup(): Promise<void> {
+  for (let i = 0; i < 4; i += 1) {
+    await Promise.resolve();
+  }
+}
+
 test("extension registers lifecycle hooks and syncs presence on session start", async () => {
   const harness = createHarness();
   const sessionStart = harness.eventHandlers.get("session_start");
   assert.ok(sessionStart);
 
   await sessionStart?.({}, createContext());
+  await flushBackgroundStartup();
 
   assert.ok(harness.tools.has("intercom"));
   assert.equal(harness.runtime.updatePresenceCalls.length, 1);
@@ -245,6 +252,7 @@ test("extension surfaces incoming messages with an exact reply hint", async () =
   assert.ok(sessionStart);
 
   await sessionStart?.({}, createContext());
+  await flushBackgroundStartup();
   harness.runtime.emitMessage(
     WORKER_PEER,
     createMessage("Need your decision.", {
@@ -297,6 +305,7 @@ test("concurrent startup and tool execution share one deferred runtime initializ
 
   resolveRuntime?.(runtime);
   await Promise.all([startup, toolCall]);
+  await flushBackgroundStartup();
   assert.equal(runtime.updatePresenceCalls.length, 2);
 });
 
@@ -335,6 +344,7 @@ test("extension clears runtime state on session shutdown", async () => {
   assert.ok(sessionShutdown);
 
   await harness.eventHandlers.get("session_start")?.({}, createContext());
+  await flushBackgroundStartup();
   await sessionShutdown?.({}, createContext());
 
   assert.equal(harness.runtime.disconnected, true);

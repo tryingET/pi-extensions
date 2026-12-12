@@ -1,6 +1,7 @@
 // summary: register interactive vault commands, input transforms, execution receipts, replay, telemetry, and health views.
 // read_when:
 //   - changing slash-command behavior, template preparation, receipt handling, or session notifications.
+import { stripContextPreparedExecutionMarkers } from "./contextMarkerFilter.js";
 import { guardPreparedText } from "./dispatchGuard.js";
 import { resolveDoltExecutionEnvironmentSnapshot } from "./doltDiagnostics.js";
 import { runFzfProbe } from "./fuzzySelector.js";
@@ -179,29 +180,7 @@ export function registerVaultCommands(pi, runtime, receipts, dispatchRuntime) {
             else
                 console.warn(warning);
         });
-        pi.on("context", async (event) => ({
-            messages: event.messages.map((message) => {
-                if (!message || message.role !== "user")
-                    return message;
-                if (typeof message.content === "string") {
-                    return {
-                        ...message,
-                        content: stripPreparedExecutionMarkers(message.content),
-                    };
-                }
-                if (!Array.isArray(message.content))
-                    return message;
-                return {
-                    ...message,
-                    content: message.content.map((item) => item?.type === "text"
-                        ? {
-                            ...item,
-                            text: stripPreparedExecutionMarkers(item.text),
-                        }
-                        : item),
-                };
-            }),
-        }));
+        pi.on("context", async (event) => stripContextPreparedExecutionMarkers(event.messages, stripPreparedExecutionMarkers));
     }
     pi.on("input", async (event, ctx) => {
         // Extension-originated governed commands pass through the same final guard.

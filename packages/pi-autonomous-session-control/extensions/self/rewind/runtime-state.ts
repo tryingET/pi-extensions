@@ -57,6 +57,8 @@ export interface RewindRuntimeState {
   retention: RewindRetentionRuntimeStatus;
   retentionLeaseRef?: string;
   retentionLeaseObjectId?: string;
+  pendingStartupWork?: Promise<void>;
+  startupGeneration: number;
 }
 
 export interface ParsedCustomEntryLike {
@@ -82,6 +84,7 @@ export function createRewindRuntimeState(): RewindRuntimeState {
       retainedOrdinarySnapshots: 0,
       activeSessions: 0,
     },
+    startupGeneration: 0,
   };
 }
 

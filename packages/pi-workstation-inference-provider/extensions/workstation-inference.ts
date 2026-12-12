@@ -137,7 +137,11 @@ export default async function (pi: ExtensionAPI) {
   const initial = await resolveContractStatus({ checkHealth: false, refreshContracts: true });
   let registeredProviderId: string | undefined;
   let registeredIds: string[] = [];
-  const reconcileRegistration = async (status: ContractStatus) => {
+  let lastPrimedSignature: string | undefined;
+  const reconcileRegistration = async (
+    status: ContractStatus,
+    options: { skipRedundantHealthPrime?: boolean } = {},
+  ) => {
     if (registeredProviderId) {
       if (typeof pi.unregisterProvider === "function") {
         pi.unregisterProvider(registeredProviderId);
@@ -175,7 +179,16 @@ export default async function (pi: ExtensionAPI) {
       registeredProviderId = registerContractProvider(pi, { ...status.contract, models });
       registeredIds = models.map((m) => m.pi_model_id ?? m.id ?? "");
       status.registeredModels = [...registeredIds];
-      void primeWorkstationHealth().catch(() => {});
+      const currentSignature = JSON.stringify([
+        status.contract.health_url ?? defaultHealthUrl(status.contract),
+        registeredIds,
+      ]);
+      const alreadyPrimedSame =
+        Boolean(options.skipRedundantHealthPrime) && currentSignature === lastPrimedSignature;
+      if (!alreadyPrimedSame) {
+        lastPrimedSignature = currentSignature;
+        void primeWorkstationHealth().catch(() => {});
+      }
     }
   };
 
@@ -186,6 +199,7 @@ export default async function (pi: ExtensionAPI) {
       if (registeredProviderId !== DEFAULT_PROVIDER_ID) pi.unregisterProvider(DEFAULT_PROVIDER_ID);
       await reconcileRegistration(
         await resolveContractStatus({ checkHealth: false, refreshContracts: true }),
+        { skipRedundantHealthPrime: true },
       );
     });
 

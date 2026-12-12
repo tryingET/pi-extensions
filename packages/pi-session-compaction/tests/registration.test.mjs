@@ -4,7 +4,20 @@ read_when:
   - "Changing registration preflights, extension activation, input handlers, compact commands, or handoff tools."
 */
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, describe, it } from "node:test";
+
+const originalTelemetryDir = process.env.PI_TELEMETRY_DIR;
+const isolatedTelemetryDir = mkdtempSync(path.join(tmpdir(), "pi-compaction-reg-telemetry-"));
+process.env.PI_TELEMETRY_DIR = isolatedTelemetryDir;
+after(() => {
+  if (originalTelemetryDir === undefined) delete process.env.PI_TELEMETRY_DIR;
+  else process.env.PI_TELEMETRY_DIR = originalTelemetryDir;
+  rmSync(isolatedTelemetryDir, { recursive: true, force: true });
+});
+
 import { getCompactionOwnershipStatus } from "../extensions/session-compaction/ownership.js";
 import {
   createCompactionRegistrationState,

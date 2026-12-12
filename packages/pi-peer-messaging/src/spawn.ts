@@ -151,27 +151,35 @@ function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
 }
 
-async function checkSocketConnectable(paths: PeerMessagingPaths): Promise<boolean> {
+export async function checkSocketConnectable(paths: PeerMessagingPaths): Promise<boolean> {
   return new Promise((resolve) => {
+    let settled = false;
     const socket = net.connect(paths.socketPath);
     const finish = (connected: boolean) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
       clearTimeout(timeout);
       socket.off("connect", onConnect);
       socket.off("error", onError);
+      // Retain a no-op error listener so post-connect ECONNRESET/EPIPE during teardown cannot crash Node.
+      socket.on("error", () => {});
       resolve(connected);
     };
     const onConnect = () => {
-      socket.end();
       finish(true);
+      socket.destroy();
     };
     const onError = () => {
-      socket.destroy();
       finish(false);
+      socket.destroy();
     };
     const timeout = setTimeout(() => {
-      socket.destroy();
       finish(false);
+      socket.destroy();
     }, 500);
+    timeout.unref?.();
 
     socket.on("connect", onConnect);
     socket.on("error", onError);

@@ -75,7 +75,6 @@
   ],
   "pi": {
     "extensions": [
-      "./extensions/runtime-footer.ts",
       "./extensions/society-orchestrator.ts",
       "./extensions/telemetry-kes-adapter.ts",
       "./extensions/release-evidence-ak-adapter.ts"

@@ -3,6 +3,7 @@
 //   - changing slash-command behavior, template preparation, receipt handling, or session notifications.
 
 import type { Message, TextContent } from "@earendil-works/pi-ai";
+import { stripContextPreparedExecutionMarkers } from "./contextMarkerFilter.js";
 import { guardPreparedText } from "./dispatchGuard.js";
 import type { VaultDispatchRuntime } from "./dispatchRuntime.js";
 import { resolveDoltExecutionEnvironmentSnapshot } from "./doltDiagnostics.js";
@@ -245,29 +246,9 @@ export function registerVaultCommands(
       else console.warn(warning);
     });
 
-    pi.on("context", async (event) => ({
-      messages: event.messages.map((message) => {
-        if (!message || message.role !== "user") return message;
-        if (typeof message.content === "string") {
-          return {
-            ...message,
-            content: stripPreparedExecutionMarkers(message.content),
-          };
-        }
-        if (!Array.isArray(message.content)) return message;
-        return {
-          ...message,
-          content: message.content.map((item) =>
-            item?.type === "text"
-              ? {
-                  ...item,
-                  text: stripPreparedExecutionMarkers(item.text),
-                }
-              : item,
-          ),
-        };
-      }),
-    }));
+    pi.on("context", async (event) =>
+      stripContextPreparedExecutionMarkers(event.messages, stripPreparedExecutionMarkers),
+    );
   }
 
   pi.on("input", async (event, ctx) => {

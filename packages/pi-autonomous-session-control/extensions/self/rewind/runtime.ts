@@ -12,18 +12,15 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { restoreCommitExactly } from "./exact-restore.ts";
 import { createExecFileGitRunner } from "./git-runner.ts";
-import {
-  captureWorktreeTree,
-  commitExists,
-  ensureSnapshotForCurrentWorktree,
-  getCommitTreeSha,
-} from "./git-snapshot.ts";
+import { commitExists, ensureSnapshotForCurrentWorktree } from "./git-snapshot.ts";
 import { removeRewindRetentionLease } from "./retention-leases.ts";
 import { readPendingForkState } from "./runtime-fork-pending.ts";
 import {
+  flushDeferredStartupWarmup,
   type RewindRuntimeRetentionOptions,
   resolveRewindRetentionConfig,
   runRuntimeRetentionForState as runRuntimeRetention,
+  scheduleDeferredStartupWarmup,
 } from "./runtime-retention.ts";
 import {
   appendForkPendingState,
@@ -88,14 +85,6 @@ async function initializeSession(ctx: ExtensionContext, state: RewindRuntimeStat
     }
 
     reconstructStateFromSession(ctx, state);
-
-    if (state.currentCommitSha && (await commitExists(git, state.currentCommitSha))) {
-      const worktreeSnapshot = await captureWorktreeTree(git);
-      const currentTreeSha = await getCommitTreeSha(git, state.currentCommitSha);
-      if (worktreeSnapshot.treeSha === currentTreeSha) {
-        applyCurrentExactState(state, state.currentCommitSha, currentTreeSha);
-      }
-    }
   } catch {
     state.isGitRepo = false;
     state.lastExact = null;
@@ -418,40 +407,44 @@ export function registerRewindRuntime(
   registerRewindStatusCommand(pi, state, retentionConfig);
 
   pi.on("session_start", async (event: SessionStartEvent, ctx) => {
+    state.startupGeneration += 1;
+    await flushDeferredStartupWarmup(state);
     await initializeSession(ctx, state);
 
     if (event.reason === "fork" && event.previousSessionFile) {
       await initializeForkPendingState(pi, ctx, state, event.previousSessionFile);
     }
 
-    await runRuntimeRetention(ctx, state, retentionConfig);
+    scheduleDeferredStartupWarmup(ctx, state, retentionConfig);
   });
 
   pi.on("session_before_fork", async (event: SessionBeforeForkEvent, ctx) => {
+    await flushDeferredStartupWarmup(state);
     const result = await handleSessionBeforeFork(event, ctx, pi, state);
     await runRuntimeRetention(ctx, state, retentionConfig);
     return result;
   });
 
   pi.on("session_before_tree", async (event: SessionBeforeTreeEvent, ctx) => {
+    await flushDeferredStartupWarmup(state);
     const result = await handleSessionBeforeTree(event, ctx, pi, state);
     await runRuntimeRetention(ctx, state, retentionConfig);
     return result;
   });
 
   pi.on("session_tree", async (event: SessionTreeEvent, ctx) => {
+    await flushDeferredStartupWarmup(state);
     handleSessionTree(event, ctx, pi, state);
     await runRuntimeRetention(ctx, state, retentionConfig);
   });
 
   pi.on("turn_start", async (event: TurnStartEvent, ctx) => {
+    await flushDeferredStartupWarmup(state);
     await handleTurnStart(event, ctx, state);
-    await runRuntimeRetention(ctx, state, retentionConfig);
   });
 
   pi.on("turn_end", async (event: TurnEndEvent, ctx) => {
     await handleTurnEnd(event, ctx, state);
-    await runRuntimeRetention(ctx, state, retentionConfig);
   });
 
   pi.on("agent_settled", async (event: AgentSettledEvent, ctx) => {
@@ -460,11 +453,14 @@ export function registerRewindRuntime(
   });
 
   pi.on("session_compact", async (event: SessionCompactEvent, ctx) => {
+    await flushDeferredStartupWarmup(state);
     await handleSessionCompact(event, ctx, pi, state);
     await runRuntimeRetention(ctx, state, retentionConfig);
   });
 
   pi.on("session_shutdown", async (_event, ctx) => {
+    state.startupGeneration += 1;
+    await flushDeferredStartupWarmup(state);
     await removeRewindRetentionLease(
       state.git,
       state.retentionLeaseRef,

@@ -289,12 +289,13 @@ export function registerPeerMessagingIntercomExtension(
     });
   }
 
-  pi.on("session_start", async (_event, ctx) => {
-    try {
-      await syncPresence(ctx);
-    } catch {
+  pi.on("session_start", (_event, ctx) => {
+    // Run broker connect & presence sync in the background so cold broker spawn
+    // never blocks session_start / session-presence publication. Tool calls await
+    // ensureRuntime(ctx) if invoked before background initialization completes.
+    void syncPresence(ctx).catch(() => {
       // Fail closed at tool execution time instead of breaking session startup.
-    }
+    });
   });
 
   pi.on("session_shutdown", async () => {

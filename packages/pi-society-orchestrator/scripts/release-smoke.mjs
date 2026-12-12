@@ -88,7 +88,6 @@ const extensionEntries = tarballPackage.pi?.extensions;
 assert.deepEqual(
   extensionEntries,
   [
-    "./extensions/runtime-footer.ts",
     "./extensions/society-orchestrator.ts",
     "./extensions/telemetry-kes-adapter.ts",
     "./extensions/release-evidence-ak-adapter.ts",

@@ -4,8 +4,19 @@ read_when:
   - "Changing the session compaction handler, prompt contract, model fallback, split-turn behavior, or preserved artifacts."
 */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { describe, it } from "node:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, describe, it } from "node:test";
+
+const originalTelemetryDir = process.env.PI_TELEMETRY_DIR;
+const isolatedTelemetryDir = mkdtempSync(path.join(tmpdir(), "pi-compaction-handler-telemetry-"));
+process.env.PI_TELEMETRY_DIR = isolatedTelemetryDir;
+after(() => {
+  if (originalTelemetryDir === undefined) delete process.env.PI_TELEMETRY_DIR;
+  else process.env.PI_TELEMETRY_DIR = originalTelemetryDir;
+  rmSync(isolatedTelemetryDir, { recursive: true, force: true });
+});
 
 import {
   buildSummaryUserPrompt,

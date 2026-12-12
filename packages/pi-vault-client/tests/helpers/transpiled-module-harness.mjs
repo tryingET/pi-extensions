@@ -58,6 +58,18 @@ export function createTranspiledModuleHarness({
   if (existsSync(path.join(PACKAGE_ROOT, generatedContract))) {
     projectedFiles.add(generatedContract);
   }
+  if (
+    projectedFiles.has("src/vaultDb.ts") &&
+    existsSync(path.join(PACKAGE_ROOT, "src/vaultDoltAsync.ts"))
+  ) {
+    projectedFiles.add("src/vaultDoltAsync.ts");
+  }
+  if (
+    projectedFiles.has("src/vaultCommands.ts") &&
+    existsSync(path.join(PACKAGE_ROOT, "src/contextMarkerFilter.ts"))
+  ) {
+    projectedFiles.add("src/contextMarkerFilter.ts");
+  }
 
   const typeScriptFiles = [...projectedFiles].filter((file) => file.endsWith(".ts"));
   emitTypeScript(

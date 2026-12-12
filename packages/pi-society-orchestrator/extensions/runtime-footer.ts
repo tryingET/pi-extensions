@@ -52,7 +52,24 @@ const SOCIETY_DB = resolveSocietyDbPath();
 const DEFAULT_FOOTER_HEALTH_REFRESH_MS = 30_000;
 
 const sessionTeams = getGlobalSessionTeamStore();
-const registeredApis = new WeakSet<ExtensionAPI>();
+const RUNTIME_FOOTER_REGISTERED_SYMBOL = Symbol.for(
+  "@tryinget/pi-society-orchestrator.runtime-footer-registered/v1",
+);
+
+function getRegisteredFooterTargets(): WeakSet<object> {
+  const globalStore = globalThis as Record<symbol, WeakSet<object> | undefined>;
+  let set = globalStore[RUNTIME_FOOTER_REGISTERED_SYMBOL];
+  if (!set) {
+    set = new WeakSet<object>();
+    globalStore[RUNTIME_FOOTER_REGISTERED_SYMBOL] = set;
+  }
+  return set;
+}
+
+function getFooterRegistrationKey(pi: ExtensionAPI): object {
+  const events = (pi as { events?: unknown }).events;
+  return events && typeof events === "object" ? events : pi;
+}
 
 type RuntimeStatusContext = TeamScopedContext & {
   cwd: string;
@@ -205,7 +222,11 @@ function refreshFooterHealth(state: FooterHealthState, cwd?: string, tui?: Foote
     }
 
     state.latestToolsResult = nextToolsResult;
-    if (!state.disposed && summarizeFooterHealth(nextToolsResult) !== previousHealth) {
+    const visualChanged =
+      previousHealth === "unrefreshed"
+        ? !isBoundaryFailure(nextToolsResult)
+        : summarizeFooterHealth(nextToolsResult) !== previousHealth;
+    if (!state.disposed && visualChanged) {
       tui?.requestRender();
     }
   })().finally(() => {
@@ -260,10 +281,12 @@ function renderRuntimeFooterLine(
 }
 
 export default function runtimeFooterExtension(pi: ExtensionAPI) {
-  if (registeredApis.has(pi)) {
+  const registeredTargets = getRegisteredFooterTargets();
+  const registrationKey = getFooterRegistrationKey(pi);
+  if (registeredTargets.has(registrationKey)) {
     return;
   }
-  registeredApis.add(pi);
+  registeredTargets.add(registrationKey);
 
   pi.registerCommand("cognitive", {
     description: "List available cognitive tools from the vault",
@@ -348,27 +371,23 @@ export default function runtimeFooterExtension(pi: ExtensionAPI) {
     },
   });
 
-  pi.on("session_start", async (_event, ctx) => {
+  pi.on("session_start", (_event, ctx) => {
     if (!ctx.hasUI) return;
 
-    const toolsResult = await listCognitiveTools({ cwd: ctx.cwd });
-    const footerHealthState = createFooterHealthState(toolsResult);
+    const footerHealthState = createFooterHealthState();
     const snapshot = buildRuntimeSnapshot(ctx, footerHealthState.latestToolsResult);
     const dbOk = snapshot.societyDb.available;
-    const vaultStatus = isBoundaryFailure(toolsResult)
-      ? `✗ (${toolsResult.error.slice(0, 120)})`
-      : `✓ (${toolsResult.value.length} cognitive tools)`;
 
     ctx.ui.notify(
       `${snapshot.descriptor.extensionTitle} status surface\n` +
         `DB: ${dbOk ? "✓" : "✗"} ${snapshot.societyDb.path}\n` +
-        `Vault: ${vaultStatus}\n` +
+        "Vault: checking…\n" +
         `${formatRuntimeRoutingStatus(snapshot)}\n\n` +
         `/cognitive          List cognitive tools\n` +
         `${snapshot.descriptor.routingSelectorCommand.padEnd(20, " ")}Select routing scope\n` +
         `${snapshot.descriptor.runtimeStatusCommand.padEnd(20, " ")}Inspect runtime truth\n` +
         `/runtime-boundary-telemetry Inspect lower-plane telemetry`,
-      isBoundaryFailure(toolsResult) ? "warning" : "info",
+      "info",
     );
 
     const tokenHistoryCache = createSessionTokenHistoryCache();
@@ -378,7 +397,14 @@ export default function runtimeFooterExtension(pi: ExtensionAPI) {
         ? (command, args, options) => pi.exec(command, args, options)
         : undefined;
 
+    // Kick off non-blocking async Vault health refresh without blocking session_start or TUI render.
+    let activeTui: FooterTui | undefined;
+    refreshFooterHealth(footerHealthState, ctx.cwd, {
+      requestRender: () => activeTui?.requestRender(),
+    });
+
     ctx.ui.setFooter((tui, theme, footerData) => {
+      activeTui = tui;
       const unsubscribeBranch = footerData?.onBranchChange?.(() => {
         invalidateGitFooterRefresh(gitFooterState);
         tui?.requestRender();
@@ -387,6 +413,7 @@ export default function runtimeFooterExtension(pi: ExtensionAPI) {
       return {
         dispose: () => {
           footerHealthState.disposed = true;
+          activeTui = undefined;
           disposeGitFooterRefresh(gitFooterState);
           unsubscribeBranch?.();
         },

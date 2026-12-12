@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { resolveCompanyContext } from "./companyContext.js";
 import { internalCompany, loadRegister, NO_COMPANY, visibilitySql } from "./companyRegister.js";
 import { ANALYTICS_SCHEMA_SQL, ANALYTICS_SCHEMA_VERSION } from "./generatedPromptVaultContract.js";
+import { execDoltAsync } from "./vaultDoltAsync.js";
 import { rateTemplate as executeFeedbackRating } from "./vaultFeedback.js";
 import { authorizeTemplateInsert, authorizeTemplateUpdate, insertTemplate as executeTemplateInsert, updateTemplate as executeTemplateUpdate, prepareTemplateUpdate, resolveMutationActorContext, validateTemplateContent, } from "./vaultMutations.js";
 import { checkSchemaCompatibilityDetailed as computeSchemaCompatibilityDetailed, checkSchemaVersion as computeSchemaVersion, } from "./vaultSchema.js";
@@ -429,6 +430,55 @@ function runDolt(args, maxBuffer = DEFAULT_DOLT_MAX_BUFFER) {
 function queryVaultJsonDetailed(sql) {
     try {
         const result = runDolt(["sql", "-r", "json", "-q", sql]);
+        return { ok: true, value: JSON.parse(result), error: null };
+    }
+    catch (error) {
+        const message = formatVaultError(error);
+        emitVaultDiagnostic("Vault query error", error);
+        return { ok: false, value: null, error: message };
+    }
+}
+async function runDoltAsync(args, maxBuffer = DEFAULT_DOLT_MAX_BUFFER) {
+    const doltExecutionEnvironment = resolveDoltExecutionEnvironment({ probeMode: "prepare" });
+    const startedAt = Date.now();
+    const commandShape = classifyDoltCommand(args);
+    try {
+        const result = await execDoltAsync(args, {
+            cwd: getActiveVaultDir(),
+            maxBuffer,
+            timeout: resolveDoltTimeoutMs(),
+            env: buildDoltProcessEnv(doltExecutionEnvironment.tempDir),
+        });
+        recordDoltTelemetryEvent({
+            command: commandShape.command,
+            argsPreview: commandShape.argsPreview,
+            durationMs: Date.now() - startedAt,
+            success: true,
+            tempSource: doltExecutionEnvironment.source,
+            tempDir: doltExecutionEnvironment.tempDir,
+        });
+        return result;
+    }
+    catch (error) {
+        recordDoltTelemetryEvent({
+            command: commandShape.command,
+            argsPreview: commandShape.argsPreview,
+            durationMs: Date.now() - startedAt,
+            success: false,
+            tempSource: doltExecutionEnvironment.source,
+            tempDir: doltExecutionEnvironment.tempDir,
+            exitCode: extractExecExitCode(error),
+            error: formatVaultError(error),
+        });
+        const timeoutDetail = isDoltTimeoutError(error)
+            ? `Dolt command timed out after ${resolveDoltTimeoutMs()}ms (${commandShape.command}).\n`
+            : "";
+        throw new Error(`${timeoutDetail}${formatVaultError(error)}\nDolt temp dir: ${doltExecutionEnvironment.tempDir} (${doltExecutionEnvironment.source})`, { cause: error instanceof Error ? error : undefined });
+    }
+}
+async function queryVaultJsonDetailedAsync(sql) {
+    try {
+        const result = await runDoltAsync(["sql", "-r", "json", "-q", sql]);
         return { ok: true, value: JSON.parse(result), error: null };
     }
     catch (error) {
@@ -996,7 +1046,7 @@ function buildControlledVocabularyClauses(controlledVocabulary) {
     }
     return clauses;
 }
-function queryTemplatesDetailed(filters, limit, includeContent, context) {
+function buildQueryTemplatesSql(filters, limit, includeContent, context) {
     const includeScoringContent = includeContent || Boolean(filters.intent_text);
     const cols = buildSelectColumns(includeScoringContent, true, {
         contentExpression: filters.intent_text && !includeContent ? "LEFT(content, 4096) AS content" : undefined,
@@ -1021,7 +1071,37 @@ function queryTemplatesDetailed(filters, limit, includeContent, context) {
     const candidatePoolLimit = filters.intent_text
         ? INTENT_RANKING_CANDIDATE_POOL_LIMIT
         : effectiveLimit;
-    const result = queryVaultJsonDetailed(`SELECT ${cols} FROM prompt_templates WHERE ${whereClauses.join(" AND ")} ORDER BY artifact_kind, control_mode, formalization_level, owner_company, name LIMIT ${candidatePoolLimit}`);
+    return {
+        ok: true,
+        value: {
+            sql: `SELECT ${cols} FROM prompt_templates WHERE ${whereClauses.join(" AND ")} ORDER BY artifact_kind, control_mode, formalization_level, owner_company, name LIMIT ${candidatePoolLimit}`,
+            effectiveLimit,
+        },
+        error: null,
+    };
+}
+function queryTemplatesDetailed(filters, limit, includeContent, context) {
+    const plan = buildQueryTemplatesSql(filters, limit, includeContent, context);
+    if (!plan.ok)
+        return plan;
+    const { sql, effectiveLimit } = plan.value;
+    const result = queryVaultJsonDetailed(sql);
+    if (!result.ok)
+        return result;
+    return {
+        ok: true,
+        value: parseTemplateRows(result.value)
+            .sort((a, b) => compareTemplatesForIntent(a, b, filters.intent_text))
+            .slice(0, effectiveLimit),
+        error: null,
+    };
+}
+async function queryTemplatesDetailedAsync(filters, limit, includeContent, context) {
+    const plan = buildQueryTemplatesSql(filters, limit, includeContent, context);
+    if (!plan.ok)
+        return plan;
+    const { sql, effectiveLimit } = plan.value;
+    const result = await queryVaultJsonDetailedAsync(sql);
     if (!result.ok)
         return result;
     return {
@@ -1235,6 +1315,7 @@ export function createVaultRuntime() {
         searchTemplatesDetailed,
         queryTemplates,
         queryTemplatesDetailed,
+        queryTemplatesDetailedAsync,
         retrieveByNames,
         retrieveByNamesDetailed,
         getVocabulary,

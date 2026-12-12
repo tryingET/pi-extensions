@@ -40,6 +40,10 @@ export class ContextSnapshotStore {
     this.emit();
   }
 
+  hasSubscribers(): boolean {
+    return this.listeners.size > 0;
+  }
+
   subscribe(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);

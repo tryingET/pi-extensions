@@ -127,3 +127,34 @@ test("store: skips malformed shard lines without dropping the rest", async () =>
 
   await rm(dir, { recursive: true, force: true });
 });
+
+test("store: memoizes shard pruning once per UTC day per directory instead of readdir on every write", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "pi-telemetry-memo-"));
+  const day1 = Date.parse("2026-08-15T12:00:00.000Z");
+  const day2 = Date.parse("2026-08-16T00:05:00.000Z");
+  const expiredDay = new Date(day1 - 40 * DAY).toISOString().slice(0, 10);
+
+  // First append on day1 primes the day1 prune marker.
+  await appendTelemetryEvent(dir, turnEvent(day1, 1), { now: day1 });
+
+  // Drop an expired shard AFTER day1 already pruned: same-day append must NOT re-scan/delete it.
+  const expiredPath = path.join(dir, `${expiredDay}.jsonl`);
+  await writeFile(expiredPath, `${JSON.stringify(turnEvent(day1 - 40 * DAY))}\n`, "utf8");
+  await appendTelemetryEvent(dir, turnEvent(day1 + 5000, 2), { now: day1 + 5000 });
+  const afterSameDay = await readdir(dir);
+  assert.ok(
+    afterSameDay.includes(`${expiredDay}.jsonl`),
+    "second append on the same UTC day must skip redundant prune scan",
+  );
+
+  // Next UTC day MUST trigger prune and clean the expired shard.
+  await appendTelemetryEvent(dir, turnEvent(day2, 3), { now: day2 });
+  const afterNextDay = await readdir(dir);
+  assert.equal(
+    afterNextDay.includes(`${expiredDay}.jsonl`),
+    false,
+    "first append on the next UTC day must prune expired shards",
+  );
+
+  await rm(dir, { recursive: true, force: true });
+});

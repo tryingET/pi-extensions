@@ -33,27 +33,33 @@ export default function contextOverlayExtension(pi: ExtensionAPI): void {
   };
 
   pi.on("before_agent_start", (event) => {
+    if (!store.hasSubscribers()) return;
     store.onBeforeAgentStart(event.systemPrompt);
   });
 
   pi.on("context", (event, ctx) => {
+    if (!store.hasSubscribers()) return;
     store.onContext(event.messages);
     store.onUsage(ctx.getContextUsage());
   });
 
   pi.on("turn_end", (_event, ctx) => {
+    if (!store.hasSubscribers()) return;
     store.onUsage(ctx.getContextUsage());
   });
 
   pi.on("session_start", (_event, ctx) => {
+    if (!store.hasSubscribers()) return;
     syncStoreFromSession(ctx);
   });
 
   pi.on("session_tree", (_event, ctx) => {
+    if (!store.hasSubscribers()) return;
     syncStoreFromSession(ctx);
   });
 
   pi.on("session_compact", (_event, ctx) => {
+    if (!store.hasSubscribers()) return;
     syncStoreFromSession(ctx);
   });
 

@@ -13,6 +13,11 @@ import { TELEMETRY_SCHEMA_VERSION } from "./events.ts";
 export const TELEMETRY_SHARD_MAX_BYTES = 2 * 1024 * 1024;
 export const TELEMETRY_RETENTION_DAYS = 30;
 const SHARD_DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const lastPrunedDayByScope = new Map<string, string>();
+
+export function resetTelemetryPruneCacheForTests(): void {
+  lastPrunedDayByScope.clear();
+}
 
 export function resolveTelemetryDir(env: NodeJS.ProcessEnv = process.env): string {
   const override = env.PI_TELEMETRY_DIR?.trim();
@@ -31,7 +36,12 @@ function shardPathFor(dir: string, timestamp: number): string {
 export async function appendTelemetryEvent(
   dir: string,
   event: TelemetryEvent,
-  options: { maxShardBytes?: number; retentionDays?: number; now?: number } = {},
+  options: {
+    maxShardBytes?: number;
+    retentionDays?: number;
+    now?: number;
+    forcePrune?: boolean;
+  } = {},
 ): Promise<void> {
   const maxShardBytes = options.maxShardBytes ?? TELEMETRY_SHARD_MAX_BYTES;
   const retentionDays = options.retentionDays ?? TELEMETRY_RETENTION_DAYS;
@@ -51,7 +61,13 @@ export async function appendTelemetryEvent(
 
   const target = rotateSuffix ? `${shard}${rotateSuffix}` : shard;
   await appendFile(target, `${JSON.stringify(event)}\n`, "utf8");
-  await pruneTelemetryShards(dir, retentionDays, now);
+
+  const pruneDay = shardNameFor(now);
+  const scopeKey = `${path.resolve(dir)}\0${retentionDays}`;
+  if (options.forcePrune || lastPrunedDayByScope.get(scopeKey) !== pruneDay) {
+    lastPrunedDayByScope.set(scopeKey, pruneDay);
+    await pruneTelemetryShards(dir, retentionDays, now);
+  }
 }
 
 export async function pruneTelemetryShards(

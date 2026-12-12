@@ -12,6 +12,9 @@
 // selected-tests.mjs). POSIX only; on Windows files run without the group and the hook.
 
 import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { withoutGitLocalEnv } from "./git-local-env.mjs";
 
@@ -91,9 +94,13 @@ function runFile(file, options) {
         file,
       ];
       // fd 3 is the lifeline the hook watches; no test subprocess inherits it.
+      const baseEnv = withoutGitLocalEnv(process.env);
+      if (options.telemetryDir && !baseEnv.PI_TELEMETRY_DIR) {
+        baseEnv.PI_TELEMETRY_DIR = options.telemetryDir;
+      }
       run.child = spawn(process.execPath, args, {
         // A test's git fixtures must never act on a repository inherited from a hook or shell.
-        env: withoutGitLocalEnv(process.env),
+        env: baseEnv,
         detached: POSIX,
         stdio: POSIX ? ["ignore", "pipe", "pipe", "pipe"] : ["ignore", "pipe", "pipe"],
       });
@@ -183,6 +190,12 @@ async function main() {
   }
   onSignal("SIGINT", 130);
   onSignal("SIGTERM", 143);
+  const isolatedTelemetryDir = process.env.PI_TELEMETRY_DIR?.trim()
+    ? undefined
+    : mkdtempSync(path.join(tmpdir(), "pi-test-telemetry-"));
+  if (isolatedTelemetryDir) {
+    options.telemetryDir = isolatedTelemetryDir;
+  }
   const queue = [...options.files];
   const failed = [];
   const worker = async () => {
@@ -192,7 +205,13 @@ async function main() {
       if (result.timedOut || result.error || result.code !== 0) failed.push(result.file);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(options.concurrency, queue.length) }, worker));
+  try {
+    await Promise.all(Array.from({ length: Math.min(options.concurrency, queue.length) }, worker));
+  } finally {
+    if (isolatedTelemetryDir) {
+      rmSync(isolatedTelemetryDir, { recursive: true, force: true });
+    }
+  }
   const total = options.files.length;
   process.stdout.write(
     failed.length === 0

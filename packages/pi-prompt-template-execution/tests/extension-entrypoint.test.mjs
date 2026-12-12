@@ -99,7 +99,7 @@ function commandPrompt(content = "Commit $ARGUMENTS") {
 }
 
 describe("live prompt-template execution extension entrypoint", () => {
-  it("filters Pi core prompt commands out of collision checks before registering", async () => {
+  it("filters Pi core prompt commands out of collision checks before registering without noisy startup toast", async () => {
     const home = await tempHome();
     const promptPath = await writePrompt(home, "commit", commandPrompt());
     const { pi, commands, emit } = createPi([
@@ -110,14 +110,27 @@ describe("live prompt-template execution extension entrypoint", () => {
       },
     ]);
 
+    const notices = [];
     promptTemplateExecutionExtension(pi);
-    await emit("session_start", { type: "session_start" }, { cwd: "/repo", ui: {} });
+    await emit(
+      "session_start",
+      { type: "session_start" },
+      {
+        cwd: "/repo",
+        ui: {
+          notify(message, level) {
+            notices.push({ message, level });
+          },
+        },
+      },
+    );
 
     const extensionCommits = commands.filter(
       (command) => command.name === "commit" && command.source === "extension",
     );
     assert.equal(extensionCommits.length, 1);
     assert.match(extensionCommits[0].description, /\[glm-5\.1\] \(user\)/);
+    assert.deepEqual(notices, [], "clean registration must not emit noisy startup info toasts");
   });
 
   it("does not register over an existing extension command owner", async () => {

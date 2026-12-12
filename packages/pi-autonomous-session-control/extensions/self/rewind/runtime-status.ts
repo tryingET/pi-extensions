@@ -10,6 +10,9 @@ export function registerRewindStatusCommand(
   pi.registerCommand("asc-rewind-status", {
     description: "Show ASC rewind runtime status for /tree and /fork restore diagnostics",
     handler: async (_args, ctx) => {
+      if (state.pendingStartupWork) {
+        await state.pendingStartupWork;
+      }
       const uniqueSnapshots = new Set(state.entryToCommit.values()).size;
       const retentionCountLabel =
         state.retention.status === "failed" ? "retention last successful" : "retention";
