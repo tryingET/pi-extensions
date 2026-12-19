@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { findForbiddenFinalizerCleanupPromotionCommandMatches } from "../../src/runtime/autoresearch-post-fanin-finalizer.ts";
 import { AutoresearchLiveSupervisionRunner } from "../../src/runtime/autoresearch-supervisor-runner.ts";
 import {
   createToolContext,
@@ -624,7 +625,9 @@ test("post-fan-in finalizer prepares token request while withholding apply packe
     const forbiddenCleanupPromotionCommands =
       /\b(?:merge|push|rebase|tag|release|publish)\b|worktree remove|branch -d|branch -D|rm -rf|candidate_cleanup|promotion/i;
     assert.doesNotMatch(
-      authorized.exactApplyCommandPacket.exactCommands.join("\n"),
+      authorized.exactApplyCommandPacket.exactCommands
+        .map((command) => command.replaceAll(cwd, "<cwd>"))
+        .join("\n"),
       forbiddenCleanupPromotionCommands,
     );
     assert.equal(authorized.closeoutReceipt.status, "committed_cleaned");
@@ -749,4 +752,38 @@ test("post-fan-in finalizer fails closed on missing finals, off-limits drift, di
     assert.match(blocked.nextStep, /Fail closed/);
     assert.ok(blocked.boundaries.some((boundary) => /Missing finals.*fail closed/.test(boundary)));
   });
+});
+
+test("findForbiddenFinalizerCleanupPromotionCommandMatches ignores keywords in quoted git operands while catching real forbidden commands", () => {
+  const cwd = "/scratch/pi-extensions-isolated-push.qhY6hu/wt";
+  const worktree = "/scratch/pi-extensions-isolated-push.qhY6hu/wt/.worktrees/release-lane";
+  const safePacket = {
+    exactCwd: cwd,
+    selectedLanes: [{ candidateWorktree: worktree }],
+    exactCommands: [
+      `git -C '${cwd}' status --short`,
+      `git -C '${worktree}' diff --name-only 'release/base'...HEAD -- 'src/publish-helper.ts'`,
+      `git -C '${cwd}' checkout 'candidate/push-fix' -- 'src/publish-helper.ts'`,
+      "npm test",
+      `git -C '${cwd}' status --short -- 'src/publish-helper.ts'`,
+      `git -C '${cwd}' add -- 'src/publish-helper.ts'`,
+      `git -C '${cwd}' commit -m 'autoresearch finalizer: fix push & release path'`,
+    ],
+  };
+  assert.deepEqual(findForbiddenFinalizerCleanupPromotionCommandMatches(safePacket), []);
+
+  const unsafePacket = {
+    ...safePacket,
+    exactCommands: [
+      `git -C '${cwd}' push origin main`,
+      `git -C '${cwd}' commit -m 'ok' && git push`,
+      `git -C '${cwd}' worktree remove '${worktree}'`,
+      "bash -c 'git push origin main'",
+      "npm publish",
+    ],
+  };
+  assert.deepEqual(
+    findForbiddenFinalizerCleanupPromotionCommandMatches(unsafePacket),
+    unsafePacket.exactCommands,
+  );
 });

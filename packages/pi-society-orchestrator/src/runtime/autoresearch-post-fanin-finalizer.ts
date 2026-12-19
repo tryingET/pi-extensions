@@ -267,6 +267,64 @@ export function buildPostFaninFinalizerApplyCommandPacket(input: {
   };
 }
 
+function sanitizeFinalizerCommandForForbiddenScan(
+  command: string,
+  packet: AutoresearchPostFaninFinalizerApplyCommandPacket,
+): string {
+  const knownDirs = [
+    packet.exactCwd,
+    ...packet.selectedLanes.map((lane) => lane.candidateWorktree),
+  ].filter((value): value is string => typeof value === "string" && value.length > 0);
+
+  let normalized = command;
+  let matchedGitPrefix = false;
+  for (const dir of knownDirs) {
+    const prefix = `git -C ${shellQuote(dir)} `;
+    if (normalized.startsWith(prefix)) {
+      normalized = `git -C <cwd> ${normalized.slice(prefix.length)}`;
+      matchedGitPrefix = true;
+      break;
+    }
+  }
+  if (!matchedGitPrefix) {
+    return command;
+  }
+
+  // Redact only exact single-quoted data operands in the known git subcommand shapes
+  // emitted by buildPostFaninFinalizerApplyCommandPacket so paths/branches/messages
+  // containing words like "push" or "release" do not false-positive, while keeping
+  // forbidden git subcommands and chained shell commands exposed.
+  const quotedToken = `'(?:[^']|'"'"')*'`;
+  if (new RegExp(`^git -C <cwd> commit -m ${quotedToken}$`, "u").test(normalized)) {
+    return "git -C <cwd> commit -m <message>";
+  }
+  if (
+    new RegExp(
+      `^git -C <cwd> (?:status --short|add) -- (?:${quotedToken}(?: ${quotedToken})*)$`,
+      "u",
+    ).test(normalized)
+  ) {
+    return normalized.replace(/ -- .*$/u, " -- <files>");
+  }
+  if (
+    new RegExp(
+      `^git -C <cwd> checkout ${quotedToken} -- (?:${quotedToken}(?: ${quotedToken})*)$`,
+      "u",
+    ).test(normalized)
+  ) {
+    return "git -C <cwd> checkout <branch> -- <files>";
+  }
+  if (
+    new RegExp(
+      `^git -C <cwd> diff --name-only ${quotedToken}\\.\\.\\.HEAD -- (?:${quotedToken}(?: ${quotedToken})*)$`,
+      "u",
+    ).test(normalized)
+  ) {
+    return "git -C <cwd> diff --name-only <baseRef>...HEAD -- <files>";
+  }
+  return normalized;
+}
+
 export function findForbiddenFinalizerCleanupPromotionCommandMatches(
   packet: AutoresearchPostFaninFinalizerApplyCommandPacket | null,
 ): string[] {
@@ -275,9 +333,13 @@ export function findForbiddenFinalizerCleanupPromotionCommandMatches(
     /\b(?:worktree\s+remove|branch\s+-d|branch\s+-D|rm\s+-rf|rm\s+-r)\b/iu,
     /promotion|candidate_cleanup/iu,
   ];
-  return (packet?.exactCommands ?? []).filter((command) =>
-    forbiddenPatterns.some((pattern) => pattern.test(command)),
-  );
+  if (!packet) {
+    return [];
+  }
+  return packet.exactCommands.filter((command) => {
+    const scannable = sanitizeFinalizerCommandForForbiddenScan(command, packet);
+    return forbiddenPatterns.some((pattern) => pattern.test(scannable));
+  });
 }
 
 export function buildAuthorizedFinalizerCleanupGate(input: {
