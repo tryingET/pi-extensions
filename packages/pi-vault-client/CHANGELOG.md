@@ -13,6 +13,25 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.8.1](https://github.com/tryingET/pi-extensions/compare/pi-vault-client-v0.8.0...pi-vault-client-v0.8.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **pi-vault-client:** apply company visibility rule to receipt readers ([0adbaf3](https://github.com/tryingET/pi-extensions/commit/0adbaf3a6467d5eb6688cd2af8842776490d351d))
+
+
+### Performance Improvements
+
+* **wave1:** fix P0 startup stalls, duplicate footer, hook leaks, and test telemetry isolation ([06510fa](https://github.com/tryingET/pi-extensions/commit/06510fa94376c971b96bb14faed7b2c6df8dd059))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @tryinget/pi-runtime-registry bumped from 0.2.2 to 0.2.3
+
 ## [0.8.0](https://github.com/tryingET/pi-extensions/compare/pi-vault-client-v0.7.2...pi-vault-client-v0.8.0) (2026-11-19)
 
 

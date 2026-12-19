@@ -13,6 +13,13 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.7.4](https://github.com/tryingET/pi-extensions/compare/pi-workstation-inference-provider-v0.7.3...pi-workstation-inference-provider-v0.7.4) (2026-12-19)
+
+
+### Performance Improvements
+
+* **wave1:** fix P0 startup stalls, duplicate footer, hook leaks, and test telemetry isolation ([06510fa](https://github.com/tryingET/pi-extensions/commit/06510fa94376c971b96bb14faed7b2c6df8dd059))
+
 ## [0.7.3](https://github.com/tryingET/pi-extensions/compare/pi-workstation-inference-provider-v0.7.2...pi-workstation-inference-provider-v0.7.3) (2026-11-19)
 
 

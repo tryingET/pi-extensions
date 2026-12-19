@@ -32,6 +32,22 @@ All notable changes to this project should be documented here.
 
 - Delegate `/nexus-loop` commit prompts to `fork_peer_spawn` after resolving the configured `/commit` prompt template, then require intercom `PEER_ACK` / `PEER_FINAL` supervision before loop completion can advance.
 
+## [0.13.2](https://github.com/tryingET/pi-extensions/compare/pi-little-helpers-v0.13.1...pi-little-helpers-v0.13.2) (2026-12-19)
+
+
+### Performance Improvements
+
+* **wave2:** lazy-load heavy imports, cut active tool schema tax, and fix interaction/prompt collisions ([c89a9ad](https://github.com/tryingET/pi-extensions/commit/c89a9ad4d01efbd216df04083d0b5df1bdf13822))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @tryinget/pi-session-compaction bumped from file:../pi-session-compaction to 0.6.2
+  * peerDependencies
+    * @tryinget/pi-peer-messaging bumped from 0.5.0 to 0.5.1
+
 ## [0.13.1](https://github.com/tryingET/pi-extensions/compare/pi-little-helpers-v0.13.0...pi-little-helpers-v0.13.1) (2026-11-19)
 
 

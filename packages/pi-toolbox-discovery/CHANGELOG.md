@@ -13,6 +13,13 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.5.3](https://github.com/tryingET/pi-extensions/compare/pi-toolbox-discovery-v0.5.2...pi-toolbox-discovery-v0.5.3) (2026-12-19)
+
+
+### Performance Improvements
+
+* **wave2:** lazy-load heavy imports, cut active tool schema tax, and fix interaction/prompt collisions ([c89a9ad](https://github.com/tryingET/pi-extensions/commit/c89a9ad4d01efbd216df04083d0b5df1bdf13822))
+
 ## [0.5.2](https://github.com/tryingET/pi-extensions/compare/pi-toolbox-discovery-v0.5.1...pi-toolbox-discovery-v0.5.2) (2026-11-06)
 
 

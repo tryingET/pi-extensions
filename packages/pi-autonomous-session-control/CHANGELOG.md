@@ -13,6 +13,18 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.8.3](https://github.com/tryingET/pi-extensions/compare/pi-autonomous-session-control-v0.8.2...pi-autonomous-session-control-v0.8.3) (2026-12-19)
+
+
+### Bug Fixes
+
+* **pi:** mirror request models in previews and clarify current-leaf rewind ([b62ac3e](https://github.com/tryingET/pi-extensions/commit/b62ac3e1c82aea608bf6076e15e9529ec74f4f79))
+
+
+### Performance Improvements
+
+* **wave1:** fix P0 startup stalls, duplicate footer, hook leaks, and test telemetry isolation ([06510fa](https://github.com/tryingET/pi-extensions/commit/06510fa94376c971b96bb14faed7b2c6df8dd059))
+
 ## [0.8.2](https://github.com/tryingET/pi-extensions/compare/pi-autonomous-session-control-v0.8.1...pi-autonomous-session-control-v0.8.2) (2026-11-19)
 
 

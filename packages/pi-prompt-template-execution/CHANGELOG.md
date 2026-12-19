@@ -13,6 +13,13 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.3.3](https://github.com/tryingET/pi-extensions/compare/pi-prompt-template-execution-v0.3.2...pi-prompt-template-execution-v0.3.3) (2026-12-19)
+
+
+### Performance Improvements
+
+* **wave1:** fix P0 startup stalls, duplicate footer, hook leaks, and test telemetry isolation ([06510fa](https://github.com/tryingET/pi-extensions/commit/06510fa94376c971b96bb14faed7b2c6df8dd059))
+
 ## [0.3.2](https://github.com/tryingET/pi-extensions/compare/pi-prompt-template-execution-v0.3.1...pi-prompt-template-execution-v0.3.2) (2026-11-06)
 
 

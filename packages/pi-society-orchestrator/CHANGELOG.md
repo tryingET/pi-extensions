@@ -13,6 +13,30 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.13.6](https://github.com/tryingET/pi-extensions/compare/pi-society-orchestrator-v0.13.5...pi-society-orchestrator-v0.13.6) (2026-12-19)
+
+
+### Bug Fixes
+
+* **orchestrator:** defer Vault resolution until after footer mount and render (AK10454) ([18ee375](https://github.com/tryingET/pi-extensions/commit/18ee375e53e177d653070036ed18715f645eac24))
+* **orchestrator:** ignore keywords inside quoted git finalizer operands (AK11064) ([36959c5](https://github.com/tryingET/pi-extensions/commit/36959c5b50067f66d3b75250c215717b37fd987a))
+* **orchestrator:** reconcile receiver-pinned obligations on context reconstruction (AK10263) ([1c9e2d5](https://github.com/tryingET/pi-extensions/commit/1c9e2d56cc0f3dd141c95caf29da75b8d1f5d73e))
+
+
+### Performance Improvements
+
+* **wave1:** fix P0 startup stalls, duplicate footer, hook leaks, and test telemetry isolation ([06510fa](https://github.com/tryingET/pi-extensions/commit/06510fa94376c971b96bb14faed7b2c6df8dd059))
+* **wave2:** lazy-load heavy imports, cut active tool schema tax, and fix interaction/prompt collisions ([c89a9ad](https://github.com/tryingET/pi-extensions/commit/c89a9ad4d01efbd216df04083d0b5df1bdf13822))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @tryinget/pi-autonomous-session-control bumped from ^0.8.2 to ^0.8.3
+    * @tryinget/pi-autoresearch bumped from file:../pi-autoresearch to 0.5.6
+    * @tryinget/pi-vault-client bumped from file:../pi-vault-client to 0.8.1
+
 ## [0.13.5](https://github.com/tryingET/pi-extensions/compare/pi-society-orchestrator-v0.13.4...pi-society-orchestrator-v0.13.5) (2026-11-19)
 
 

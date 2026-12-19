@@ -13,6 +13,18 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.5.1](https://github.com/tryingET/pi-extensions/compare/pi-peer-messaging-v0.5.0...pi-peer-messaging-v0.5.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **pi-peer-messaging:** pinned-only freshness denominator, clamped sha256 read, reply hop clamp, and deduplicated pending formatting ([ae7017f](https://github.com/tryingET/pi-extensions/commit/ae7017fda1a15d453beb4123304a190aa7e36b12))
+
+
+### Performance Improvements
+
+* **wave1:** fix P0 startup stalls, duplicate footer, hook leaks, and test telemetry isolation ([06510fa](https://github.com/tryingET/pi-extensions/commit/06510fa94376c971b96bb14faed7b2c6df8dd059))
+
 ## [0.5.0](https://github.com/tryingET/pi-extensions/compare/pi-peer-messaging-v0.4.3...pi-peer-messaging-v0.5.0) (2026-11-19)
 
 

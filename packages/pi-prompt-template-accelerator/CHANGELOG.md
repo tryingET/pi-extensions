@@ -13,6 +13,15 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.3.2](https://github.com/tryingET/pi-extensions/compare/pi-prompt-template-accelerator-v0.3.1...pi-prompt-template-accelerator-v0.3.2) (2026-12-19)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @tryinget/pi-runtime-registry bumped from file:../pi-interaction/pi-runtime-registry to 0.2.3
+
 ## [0.3.1](https://github.com/tryingET/pi-extensions/compare/pi-prompt-template-accelerator-v0.3.0...pi-prompt-template-accelerator-v0.3.1) (2026-09-01)
 
 
