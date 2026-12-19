@@ -13,6 +13,14 @@ system4d:
 
 All notable changes to this project are documented here.
 
+## [0.3.1](https://github.com/tryingET/pi-extensions/compare/pi-eval-kernel-v0.3.0...pi-eval-kernel-v0.3.1) (2026-12-19)
+
+
+### Performance Improvements
+
+* **wave1:** fix P0 startup stalls, duplicate footer, hook leaks, and test telemetry isolation ([06510fa](https://github.com/tryingET/pi-extensions/commit/06510fa94376c971b96bb14faed7b2c6df8dd059))
+* **wave2:** lazy-load heavy imports, cut active tool schema tax, and fix interaction/prompt collisions ([c89a9ad](https://github.com/tryingET/pi-extensions/commit/c89a9ad4d01efbd216df04083d0b5df1bdf13822))
+
 ## [0.3.0](https://github.com/tryingET/pi-extensions/compare/pi-eval-kernel-v0.2.1...pi-eval-kernel-v0.3.0) (2026-08-29)
 
 

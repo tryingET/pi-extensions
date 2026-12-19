@@ -13,6 +13,13 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.3.1](https://github.com/tryingET/pi-extensions/compare/pi-context-overlay-v0.3.0...pi-context-overlay-v0.3.1) (2026-12-19)
+
+
+### Performance Improvements
+
+* **wave1:** fix P0 startup stalls, duplicate footer, hook leaks, and test telemetry isolation ([06510fa](https://github.com/tryingET/pi-extensions/commit/06510fa94376c971b96bb14faed7b2c6df8dd059))
+
 ## [0.3.0](https://github.com/tryingET/pi-extensions/compare/pi-context-overlay-v0.2.1...pi-context-overlay-v0.3.0) (2026-08-29)
 
 

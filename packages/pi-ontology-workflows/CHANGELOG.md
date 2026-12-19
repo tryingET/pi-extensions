@@ -23,6 +23,20 @@ system4d:
 - Reduced `session_start` to bounded readiness/orientation; startup no longer validates or builds ontology state.
 - Kept development preflight disabled by default; no adopted runtime or production default is introduced.
 
+## [0.5.6](https://github.com/tryingET/pi-extensions/compare/pi-ontology-workflows-v0.5.5...pi-ontology-workflows-v0.5.6) (2026-12-19)
+
+
+### Performance Improvements
+
+* **wave2:** lazy-load heavy imports, cut active tool schema tax, and fix interaction/prompt collisions ([c89a9ad](https://github.com/tryingET/pi-extensions/commit/c89a9ad4d01efbd216df04083d0b5df1bdf13822))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @tryinget/pi-editor-registry bumped from file:../pi-interaction/pi-editor-registry to 0.3.1
+
 ## [0.5.5](https://github.com/tryingET/pi-extensions/compare/pi-ontology-workflows-v0.5.4...pi-ontology-workflows-v0.5.5) (2026-11-19)
 
 

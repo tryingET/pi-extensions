@@ -13,6 +13,20 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.6.2](https://github.com/tryingET/pi-extensions/compare/pi-session-compaction-v0.6.1...pi-session-compaction-v0.6.2) (2026-12-19)
+
+
+### Performance Improvements
+
+* **wave1:** fix P0 startup stalls, duplicate footer, hook leaks, and test telemetry isolation ([06510fa](https://github.com/tryingET/pi-extensions/commit/06510fa94376c971b96bb14faed7b2c6df8dd059))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @tryinget/pi-telemetry bumped from file:../pi-telemetry to 0.4.3
+
 ## [0.6.1](https://github.com/tryingET/pi-extensions/compare/pi-session-compaction-v0.6.0...pi-session-compaction-v0.6.1) (2026-09-27)
 
 

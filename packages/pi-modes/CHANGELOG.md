@@ -13,6 +13,13 @@ system4d:
 
 All notable changes to this project are documented here.
 
+## [0.6.1](https://github.com/tryingET/pi-extensions/compare/pi-modes-v0.6.0...pi-modes-v0.6.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **pi:** mirror request models in previews and clarify current-leaf rewind ([b62ac3e](https://github.com/tryingET/pi-extensions/commit/b62ac3e1c82aea608bf6076e15e9529ec74f4f79))
+
 ## [0.6.0](https://github.com/tryingET/pi-extensions/compare/pi-modes-v0.5.0...pi-modes-v0.6.0) (2026-10-09)
 
 

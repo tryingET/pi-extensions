@@ -7,6 +7,13 @@ type: "changelog"
 
 # Changelog
 
+## [0.3.1](https://github.com/tryingET/pi-extensions/compare/pi-editor-registry-v0.3.0...pi-editor-registry-v0.3.1) (2026-12-19)
+
+
+### Performance Improvements
+
+* **wave2:** lazy-load heavy imports, cut active tool schema tax, and fix interaction/prompt collisions ([c89a9ad](https://github.com/tryingET/pi-extensions/commit/c89a9ad4d01efbd216df04083d0b5df1bdf13822))
+
 ## [0.3.0](https://github.com/tryingET/pi-extensions/compare/pi-editor-registry-v0.2.2...pi-editor-registry-v0.3.0) (2026-09-01)
 
 

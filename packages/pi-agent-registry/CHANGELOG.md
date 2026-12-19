@@ -13,6 +13,21 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.3.15](https://github.com/tryingET/pi-extensions/compare/pi-agent-registry-v0.3.14...pi-agent-registry-v0.3.15) (2026-12-19)
+
+
+### Performance Improvements
+
+* **wave2:** lazy-load heavy imports, cut active tool schema tax, and fix interaction/prompt collisions ([c89a9ad](https://github.com/tryingET/pi-extensions/commit/c89a9ad4d01efbd216df04083d0b5df1bdf13822))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @tryinget/pi-autonomous-session-control bumped from file:../pi-autonomous-session-control to 0.8.3
+    * @tryinget/pi-little-helpers bumped from file:../pi-little-helpers to 0.13.2
+
 ## [0.3.14](https://github.com/tryingET/pi-extensions/compare/pi-agent-registry-v0.3.13...pi-agent-registry-v0.3.14) (2026-11-19)
 
 
