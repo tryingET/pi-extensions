@@ -70,8 +70,10 @@ test("Git footer refresh is lazy, throttled, invalidatable, and disposable", asy
   const state = createGitFooterRefreshState();
   let calls = 0;
   let changes = 0;
-  const exec = async () => {
+  const seenArgs = [];
+  const exec = async (_command, args) => {
     calls += 1;
+    seenArgs.push(args);
     return { stdout: DIRTY_STATUS, code: 0 };
   };
 
@@ -87,6 +89,7 @@ test("Git footer refresh is lazy, throttled, invalidatable, and disposable", asy
   assert.equal(calls, 1);
   assert.equal(changes, 1);
   assert.equal(state.latest?.ahead, 2);
+  assert.equal(seenArgs[0]?.[0], "--no-optional-locks");
 
   refreshGitFooterStatus(state, { cwd: "/repo", exec, now: 10_100 });
   assert.equal(calls, 1);
