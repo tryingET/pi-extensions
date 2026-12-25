@@ -4,11 +4,11 @@
     "tool": "engineering-core",
     "lane": "pi-ts",
     "repository": "https://github.com/tryingET/core_engineering-core",
-    "ref": "v0.12.2",
-    "command": "uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@27ff32a529b6da6b27051e97fdb1d95a0a9be4ae engineering-core show pi-ts",
-    "catalog_command": "uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@27ff32a529b6da6b27051e97fdb1d95a0a9be4ae engineering-core catalog --pretty",
-    "list_disciplines_command": "uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@27ff32a529b6da6b27051e97fdb1d95a0a9be4ae engineering-core list-disciplines",
-    "list_templates_command": "uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@27ff32a529b6da6b27051e97fdb1d95a0a9be4ae engineering-core list-templates",
+    "ref": "v0.14.0",
+    "command": "uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@4462b5799a33f2f8f808b41dca9246e468b99a7e engineering-core show pi-ts",
+    "catalog_command": "uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@4462b5799a33f2f8f808b41dca9246e468b99a7e engineering-core catalog --pretty",
+    "list_disciplines_command": "uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@4462b5799a33f2f8f808b41dca9246e468b99a7e engineering-core list-disciplines",
+    "list_templates_command": "uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@4462b5799a33f2f8f808b41dca9246e468b99a7e engineering-core list-templates",
     "disciplines": [
       "validation",
       "testing",
@@ -32,9 +32,9 @@
     },
     "release_pin": {
       "kind": "git-commit",
-      "ref": "v0.12.2",
-      "resolved_commit": "27ff32a529b6da6b27051e97fdb1d95a0a9be4ae",
-      "source": "git+https://github.com/tryingET/core_engineering-core.git@27ff32a529b6da6b27051e97fdb1d95a0a9be4ae"
+      "ref": "v0.14.0",
+      "resolved_commit": "4462b5799a33f2f8f808b41dca9246e468b99a7e",
+      "source": "git+https://github.com/tryingET/core_engineering-core.git@4462b5799a33f2f8f808b41dca9246e468b99a7e"
     }
   }
 }

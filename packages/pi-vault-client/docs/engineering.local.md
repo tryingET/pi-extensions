@@ -15,14 +15,14 @@ system4d:
 Primary lane:
 
 - `engineering-core show pi-ts --prefer-repo`
-- Upstream release: `engineering-core` v0.12.0 at immutable commit `27ff32a529b6da6b27051e97fdb1d95a0a9be4ae`.
+- Upstream release: `engineering-core` v0.12.0 at immutable commit `4462b5799a33f2f8f808b41dca9246e468b99a7e`.
 
 Catalog/list commands:
 
 ```bash
-uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@27ff32a529b6da6b27051e97fdb1d95a0a9be4ae engineering-core catalog --pretty
-uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@27ff32a529b6da6b27051e97fdb1d95a0a9be4ae engineering-core list-disciplines
-uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@27ff32a529b6da6b27051e97fdb1d95a0a9be4ae engineering-core list-templates
+uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@4462b5799a33f2f8f808b41dca9246e468b99a7e engineering-core catalog --pretty
+uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@4462b5799a33f2f8f808b41dca9246e468b99a7e engineering-core list-disciplines
+uv tool -n run --from git+https://github.com/tryingET/core_engineering-core.git@4462b5799a33f2f8f808b41dca9246e468b99a7e engineering-core list-templates
 ```
 
 Selected disciplines:
