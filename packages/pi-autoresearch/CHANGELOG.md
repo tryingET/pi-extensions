@@ -13,6 +13,20 @@ system4d:
 
 All notable changes to this project should be documented here.
 
+## [0.5.6](https://github.com/tryingET/pi-extensions/compare/pi-autoresearch-v0.5.5...pi-autoresearch-v0.5.6) (2026-12-29)
+
+
+### Bug Fixes
+
+* **pi-workstation-inference-provider:** refresh through the workstation soma copy, not lane-op (AK12162) ([83aba60](https://github.com/tryingET/pi-extensions/commit/83aba6081a1017fb5b7a3666e51902e2e298c892))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @tryinget/pi-vault-client bumped from file:../pi-vault-client to 0.8.1
+
 ## [0.5.5](https://github.com/tryingET/pi-extensions/compare/pi-autoresearch-v0.5.4...pi-autoresearch-v0.5.5) (2026-11-19)
 
 

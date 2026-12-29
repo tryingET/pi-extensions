@@ -1,6 +1,6 @@
 {
   "name": "@tryinget/pi-vault-client",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "pi extension package for vault workflows in monorepo runtime",
   "type": "module",
   "exports": {
@@ -98,7 +98,7 @@
   },
   "dependencies": {
     "@tryinget/pi-interaction-kit": "0.2.2",
-    "@tryinget/pi-runtime-registry": "0.2.2",
+    "@tryinget/pi-runtime-registry": "0.2.3",
     "@tryinget/pi-trigger-adapter": "0.2.4"
   },
   "devDependencies": {
