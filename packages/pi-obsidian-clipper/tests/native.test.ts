@@ -177,7 +177,10 @@ test("abort kills running child, waits for close and prevents pre-aborted subpro
       async (signal) => {
         for (;;) {
           signal.throwIfAborted();
-          const { stdout } = await run("ps", ["-A", "-o", "pid=", "-o", "args="]);
+          // Every process on the machine is listed; a busy one exceeds the default 1 MiB.
+          const { stdout } = await run("ps", ["-A", "-o", "pid=", "-o", "args="], {
+            maxBuffer: 64 * 1024 * 1024,
+          });
           const line = stdout.split("\n").find((l) => l.includes(path) && !l.includes(" ps "));
           if (line) return Number(line.trim().split(/\s+/)[0]);
           await sleep(10, undefined, { signal });

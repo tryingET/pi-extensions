@@ -440,7 +440,12 @@ test("crash-runtime: npm child evidence refuses recovery even after the child ex
   });
   assertKilled(killed);
   assert.equal(readFileSync(marker, "utf8"), "killed\n");
-  assert.equal(jsonSuccess(cli(fixture, ["status", "--json"])).childLiveness, "dead");
+  // The npm child kills its runner first and exits itself a moment later.
+  const deadline = Date.now() + 10_000;
+  let liveness;
+  do liveness = jsonSuccess(cli(fixture, ["status", "--json"])).childLiveness;
+  while (liveness !== "dead" && Date.now() < deadline);
+  assert.equal(liveness, "dead");
   const payload = assertChildRecoveryRefused(fixture);
   assert.equal(payload.child.effect, "align-host");
   assert.equal(existsSync(path.join(fixture.targets[0].packageDir, "node_modules")), true);
