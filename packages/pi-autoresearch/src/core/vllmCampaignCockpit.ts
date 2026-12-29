@@ -309,7 +309,7 @@ export function buildVllmAutoresearchCampaignPlan(
     maxIterations: request.maxIterations ?? 2,
     maxWallClockMinutes: request.maxWallClockMinutes ?? 30,
     benchmarkCommand,
-    checksCommand: "python3 scripts/phasee/lane-op.py status --json || true",
+    checksCommand: "curl -s -m 5 http://127.0.0.1:1200/health || true",
     metricName: "output_tokens_per_second",
     metricUnit: "tok/s",
     direction: "higher",

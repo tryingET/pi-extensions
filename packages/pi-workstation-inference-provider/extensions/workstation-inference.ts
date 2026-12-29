@@ -1,7 +1,7 @@
 /**
 summary: "Loads workstation inference contracts, registers provider models, streams completions, and exposes status and refresh commands."
 read_when:
-  - "Changing workstation contract validation, health checks, provider registration, model streaming, or lane-op commands."
+  - "Changing workstation contract validation, health checks, provider registration, model streaming, or the refresh command."
 */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
@@ -9,6 +9,7 @@ import {
   CANARY_CONTRACT_ENV,
   CONTRACT_ENV,
   CONTRACT_JSON_ENV,
+  CONTRACT_WRITER_SCRIPT,
   type ContractStatus,
   contractApiKey,
   contractCapacityStatus,
@@ -17,9 +18,7 @@ import {
   DEFAULT_WORKSTATION_ROOT,
   defaultContractPath,
   defaultHealthUrl,
-  defaultInklingContractPath,
   INKLING_CONTRACT_ENV,
-  LANE_OP_SCRIPT,
   normalizeBaseUrl,
   notifyOrLog,
   primeWorkstationHealth,
@@ -57,27 +56,16 @@ export {
   repairToolArguments,
 } from "./workstation-tool-argument-hygiene.ts";
 
-async function runLaneOp(
-  pi: ExtensionAPI,
-  args: string[],
-): Promise<{ ok: true; stdout: string } | { ok: false; detail: string }> {
-  const result = await pi.exec("python3", [LANE_OP_SCRIPT, ...args], {
+/** Run the workstation job once; undefined means it wrote the contract. */
+async function writeContract(pi: ExtensionAPI): Promise<string | undefined> {
+  const result = await pi.exec("python3", [CONTRACT_WRITER_SCRIPT], {
     cwd: workstationRoot(),
     timeout: 60_000,
   });
-  if (result.code !== 0) {
-    return {
-      ok: false,
-      detail: [
-        `lane-op exited ${result.code}`,
-        result.stderr.trim() ? `stderr: ${result.stderr.trim()}` : undefined,
-        result.stdout.trim() ? `stdout: ${result.stdout.trim()}` : undefined,
-      ]
-        .filter((line): line is string => Boolean(line))
-        .join("\n"),
-    };
-  }
-  return { ok: true, stdout: result.stdout.trim() };
+  if (result.code === 0) return undefined;
+  return [`contract writer exited ${result.code}`, result.stdout.trim(), result.stderr.trim()]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function statusText(status: ContractStatus): string {
@@ -226,8 +214,7 @@ export default async function (pi: ExtensionAPI) {
           [
             "/workstation-inference status  Reload contracts and show blocking health status",
             "/workstation-inference hot-path  Show in-memory generation and health-cache status",
-            "/workstation-inference refresh  Ask lane-op to refresh canonical and canary provider contracts",
-            "/workstation-inference lane-status  Show lane-op baseline-text status",
+            "/workstation-inference refresh  Copy the model list from soma now (a timer does it every 2 minutes)",
             "/workstation-inference contract  Show the expected contract path/env",
           ].join("\n"),
         );
@@ -247,77 +234,24 @@ export default async function (pi: ExtensionAPI) {
             `inline contract env: ${CONTRACT_JSON_ENV}`,
             `workstation root env: ${WORKSTATION_ROOT_ENV}`,
             `default workstation root: ${DEFAULT_WORKSTATION_ROOT}`,
-            `default canonical path: ${defaultContractPath("canonical")}`,
-            `default canary path: ${defaultContractPath("canary")}`,
-            `default Inkling path: ${defaultInklingContractPath()}`,
+            `default path: ${defaultContractPath()}`,
           ].join("\n"),
         );
         return;
       }
       if (action === "refresh") {
-        const canonicalRefresh = await runLaneOp(pi, [
-          "provider-contract",
-          "baseline-text",
-          "--surface",
-          "canonical",
-          "--write",
-        ]);
-        if (!canonicalRefresh.ok) {
-          await reconcileRegistration(await resolveContractStatus({ refreshContracts: true }));
-          notifyOrLog(
-            ctx,
-            `workstation inference canonical refresh failed\n${canonicalRefresh.detail}`,
-            "error",
-          );
-          return;
-        }
-        const canaryRefresh = await runLaneOp(pi, [
-          "provider-contract",
-          "baseline-text",
-          "--surface",
-          "canary",
-          "--write",
-        ]);
-        if (!canaryRefresh.ok) {
-          await reconcileRegistration(await resolveContractStatus({ refreshContracts: true }));
-          notifyOrLog(
-            ctx,
-            `workstation inference canary refresh failed\n${canaryRefresh.detail}`,
-            "error",
-          );
-          return;
-        }
-        let inklingWarning: string | undefined;
-        const inklingRefresh = await runLaneOp(pi, [
-          "provider-contract",
-          "inkling",
-          "--surface",
-          "canary",
-          "--write",
-        ]);
-        if (!inklingRefresh.ok) {
-          inklingWarning = `optional Inkling refresh unavailable: ${inklingRefresh.detail}`;
-        }
+        const failure = await writeContract(pi);
         const status = await resolveContractStatus({
-          checkHealth: true,
+          checkHealth: !failure,
           refreshContracts: true,
         });
         await reconcileRegistration(status);
         notifyOrLog(
           ctx,
-          ["refresh: ok", inklingWarning, statusText(status)]
-            .filter((line): line is string => Boolean(line))
-            .join("\n"),
-          inklingWarning ? "warning" : "info",
-        );
-        return;
-      }
-      if (action === "lane-status") {
-        const status = await runLaneOp(pi, ["status", "baseline-text", "--surface", "canonical"]);
-        notifyOrLog(
-          ctx,
-          status.ok ? status.stdout : `lane-status failed\n${status.detail}`,
-          status.ok ? "info" : "error",
+          failure
+            ? `workstation inference refresh failed\n${failure}`
+            : `refresh: ok\n${statusText(status)}`,
+          failure ? "error" : "info",
         );
         return;
       }

@@ -49,35 +49,20 @@ export const DEFAULT_WORKSTATION_ROOT = join(
   "infra",
   "workstation",
 );
-export const LANE_OP_SCRIPT = join("scripts", "phasee", "lane-op.py");
+/** Workstation job that copies soma's model list and capacity proof into the contract file. */
+export const CONTRACT_WRITER_SCRIPT = join("scripts", "scheduler", "pi_provider_contract.py");
 let sourceErrors: string[] = [];
 export function workstationRoot(): string {
   return process.env[WORKSTATION_ROOT_ENV]?.trim() || DEFAULT_WORKSTATION_ROOT;
 }
-export function defaultContractPath(surface: "canonical" | "canary" = "canonical"): string {
-  return join(
-    workstationRoot(),
-    "phasee",
-    "state",
-    surface === "canary"
-      ? "workstation-inference-provider.canary.json"
-      : "workstation-inference-provider.json",
-  );
-}
-export function defaultInklingContractPath(): string {
-  return join(
-    workstationRoot(),
-    "phasee",
-    "state",
-    "workstation-inference-provider.inkling-canary.json",
-  );
+export function defaultContractPath(): string {
+  return join(workstationRoot(), "phasee", "state", "workstation-inference-provider.json");
 }
 async function loadPath(path: string): Promise<LoadedContract> {
   return { contract: parseContract(JSON.parse(await readFile(path, "utf8"))), source: path };
 }
 async function loadAvailableContracts(): Promise<LoadedContract[]> {
   const inline = process.env[CONTRACT_JSON_ENV];
-  const explicit = inline?.trim() || process.env[CONTRACT_ENV]?.trim();
   const candidates: {
     source: string;
     sourceRole: SourceRole;
@@ -96,17 +81,10 @@ async function loadAvailableContracts(): Promise<LoadedContract[]> {
       },
     },
   ];
-  for (const [env, fallback] of [
-    [CANARY_CONTRACT_ENV, defaultContractPath("canary")],
-    [INKLING_CONTRACT_ENV, defaultInklingContractPath()],
-  ]) {
+  // Further contracts load only where someone names their file.
+  for (const env of [CANARY_CONTRACT_ENV, INKLING_CONTRACT_ENV]) {
     const path = process.env[env]?.trim();
-    if (!explicit || path)
-      candidates.push({
-        source: path || fallback,
-        sourceRole: "optional",
-        load: () => loadPath(path || fallback),
-      });
+    if (path) candidates.push({ source: path, sourceRole: "optional", load: () => loadPath(path) });
   }
   const loaded: LoadedContract[] = [];
   const errors: string[] = [];

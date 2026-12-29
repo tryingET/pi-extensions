@@ -17,12 +17,15 @@ import {
   transformAudioPayload,
 } from "../extensions/workstation-audio.ts";
 import extension, {
+  clearWorkstationProviderCaches,
   providerModel,
   resolveContractStatus,
   streamWorkstationInference,
 } from "../extensions/workstation-inference.ts";
 import {
   __resetWorkstationInferenceCachesForTests,
+  CANARY_CONTRACT_ENV,
+  INKLING_CONTRACT_ENV,
   primeWorkstationHealth,
   resolveContractForModel,
   workstationHealthStatus,
@@ -118,12 +121,14 @@ test("providerModel strips thinking controls from visible non-reasoning aliases"
   assert.equal(model.compat, undefined);
 });
 
-test("default provider registration merges baseline and distinct Inkling canary models", async () => {
+test("further contracts are merged only where their files are named", async () => {
   const oldPath = process.env[CONTRACT_ENV];
   const oldJson = process.env[CONTRACT_JSON_ENV];
   const oldRoot = process.env.PI_WORKSTATION_ROOT;
   const root = await mkdtemp(join(tmpdir(), "workstation-provider-"));
   const stateDir = join(root, "phasee", "state");
+  const canary = join(root, "canary.json");
+  const inkling = join(root, "inkling.json");
   const providers = [];
   try {
     await mkdir(stateDir, { recursive: true });
@@ -132,7 +137,7 @@ test("default provider registration merges baseline and distinct Inkling canary 
       JSON.stringify(contract({ generated_at: new Date().toISOString() })),
     );
     await writeFile(
-      join(stateDir, "workstation-inference-provider.canary.json"),
+      canary,
       JSON.stringify(
         contract({
           schema_version: 1,
@@ -153,26 +158,46 @@ test("default provider registration merges baseline and distinct Inkling canary 
         }),
       ),
     );
-    await writeFile(
-      join(stateDir, "workstation-inference-provider.inkling-canary.json"),
-      JSON.stringify(inklingContract()),
-    );
+    await writeFile(inkling, JSON.stringify(inklingContract()));
+    // An unnamed file beside the canonical one is left alone.
+    await writeFile(join(stateDir, "workstation-inference-provider.canary.json"), "not json");
     delete process.env[CONTRACT_ENV];
     delete process.env[CONTRACT_JSON_ENV];
     process.env.PI_WORKSTATION_ROOT = root;
+    delete process.env[CANARY_CONTRACT_ENV];
+    delete process.env[INKLING_CONTRACT_ENV];
 
-    await extension({
-      registerCommand() {},
-      registerProvider(name, config) {
-        providers.push({ name, config });
-      },
-    });
+    const load = () =>
+      extension({
+        registerCommand() {},
+        registerProvider(name, config) {
+          providers.push({ name, config });
+        },
+      });
+    const named = ["baseline-text-mtp-visible", "inkling-small-iq2m-canary"];
+    const registered = () => providers.at(-1).config.models.map((model) => model.id);
 
-    assert.equal(providers.length, 1);
-    assert.equal(providers[0].config.api, "workstation-inference");
-    assert.ok(providers[0].config.models.some((model) => model.id === "baseline-text-mtp-visible"));
-    assert.ok(providers[0].config.models.some((model) => model.id === "inkling-small-iq2m-canary"));
+    await load();
+    assert.deepEqual((await resolveContractStatus()).detail, undefined);
+    assert.deepEqual(
+      named.filter((id) => registered().includes(id)),
+      [],
+    );
+
+    clearWorkstationProviderCaches();
+    process.env[CANARY_CONTRACT_ENV] = canary;
+    process.env[INKLING_CONTRACT_ENV] = inkling;
+    await load();
+    assert.equal(providers.length, 2);
+    assert.equal(providers[1].config.api, "workstation-inference");
+    assert.deepEqual(
+      named.filter((id) => registered().includes(id)),
+      named,
+    );
   } finally {
+    delete process.env[CANARY_CONTRACT_ENV];
+    delete process.env[INKLING_CONTRACT_ENV];
+    clearWorkstationProviderCaches();
     await rm(root, { recursive: true, force: true });
     if (oldPath === undefined) delete process.env[CONTRACT_ENV];
     else process.env[CONTRACT_ENV] = oldPath;
@@ -228,7 +253,7 @@ test("status command registers provider after contract appears post-load", async
   }
 });
 
-test("refresh keeps baseline usable when optional Inkling export is unavailable", async () => {
+test("refresh runs the workstation writer once and reports its failure", async () => {
   const oldPath = process.env[CONTRACT_ENV];
   const oldJson = process.env[CONTRACT_JSON_ENV];
   const oldRoot = process.env.PI_WORKSTATION_ROOT;
@@ -237,6 +262,8 @@ test("refresh keeps baseline usable when optional Inkling export is unavailable"
   const providers = [];
   const execCalls = [];
   let notice = "";
+  let level = "";
+  let code = 0;
   process.env[CONTRACT_ENV] = "/tmp/workstation-inference-provider-test-missing.json";
   process.env.PI_WORKSTATION_ROOT = "/workstation";
   delete process.env[CONTRACT_JSON_ENV];
@@ -254,52 +281,42 @@ test("refresh keeps baseline usable when optional Inkling export is unavailable"
         process.env[CONTRACT_JSON_ENV] = JSON.stringify(
           contract({ generated_at: new Date().toISOString() }),
         );
-        return args.includes("inkling")
-          ? { code: 1, stdout: "", stderr: "Inkling exporter unavailable", killed: false }
-          : { code: 0, stdout: '{"result":"ok"}', stderr: "", killed: false };
+        return {
+          code,
+          stdout: code ? "soma does not report healthy" : "",
+          stderr: "",
+          killed: false,
+        };
       },
     });
 
-    await commands.get("workstation-inference").handler("refresh", {
-      hasUI: true,
-      ui: {
-        notify(message) {
-          notice = message;
+    const refresh = () =>
+      commands.get("workstation-inference").handler("refresh", {
+        hasUI: true,
+        ui: {
+          notify(message, kind) {
+            notice = message;
+            level = kind;
+          },
         },
-      },
-    });
+      });
 
-    assert.equal(execCalls.length, 3);
-    assert.equal(execCalls[0].command, "python3");
-    assert.deepEqual(execCalls[0].args, [
-      "scripts/phasee/lane-op.py",
-      "provider-contract",
-      "baseline-text",
-      "--surface",
-      "canonical",
-      "--write",
+    await refresh();
+    assert.deepEqual(execCalls, [
+      {
+        command: "python3",
+        args: ["scripts/scheduler/pi_provider_contract.py"],
+        options: { cwd: "/workstation", timeout: 60_000 },
+      },
     ]);
-    assert.deepEqual(execCalls[1].args, [
-      "scripts/phasee/lane-op.py",
-      "provider-contract",
-      "baseline-text",
-      "--surface",
-      "canary",
-      "--write",
-    ]);
-    assert.deepEqual(execCalls[2].args, [
-      "scripts/phasee/lane-op.py",
-      "provider-contract",
-      "inkling",
-      "--surface",
-      "canary",
-      "--write",
-    ]);
-    assert.equal(execCalls[0].options.cwd, "/workstation");
-    assert.equal(execCalls[1].options.cwd, "/workstation");
-    assert.equal(execCalls[2].options.cwd, "/workstation");
     assert.equal(providers.length, 1);
-    assert.match(notice, /optional Inkling refresh unavailable/);
+    assert.match(notice, /^refresh: ok\n/);
+    assert.equal(level, "info");
+
+    code = 1;
+    await refresh();
+    assert.match(notice, /refresh failed\ncontract writer exited 1\nsoma does not report healthy/);
+    assert.equal(level, "error");
   } finally {
     globalThis.fetch = oldFetch;
     if (oldPath === undefined) delete process.env[CONTRACT_ENV];
@@ -309,41 +326,6 @@ test("refresh keeps baseline usable when optional Inkling export is unavailable"
     if (oldRoot === undefined) delete process.env.PI_WORKSTATION_ROOT;
     else process.env.PI_WORKSTATION_ROOT = oldRoot;
   }
-});
-
-test("lane-status command delegates to lane-op read-only status", async () => {
-  const commands = new Map();
-  const execCalls = [];
-  let notice = "";
-  await extension({
-    registerCommand(name, command) {
-      commands.set(name, command);
-    },
-    registerProvider() {},
-    async exec(command, args, options) {
-      execCalls.push({ command, args, options });
-      return { code: 0, stdout: '{"status":"ok"}', stderr: "", killed: false };
-    },
-  });
-
-  await commands.get("workstation-inference").handler("lane-status", {
-    hasUI: true,
-    ui: {
-      notify(message) {
-        notice = message;
-      },
-    },
-  });
-
-  assert.equal(execCalls.length, 1);
-  assert.deepEqual(execCalls[0].args, [
-    "scripts/phasee/lane-op.py",
-    "status",
-    "baseline-text",
-    "--surface",
-    "canonical",
-  ]);
-  assert.equal(notice, '{"status":"ok"}');
 });
 
 test("streamWorkstationInference returns an error event when health is bad", async () => {

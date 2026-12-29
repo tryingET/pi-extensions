@@ -145,13 +145,13 @@ mkdir -p "$PACKAGE/.scratch"
 CONTRACT="$(mktemp "$PACKAGE/.scratch/provider-contract.XXXXXX")"
 (
   cd "$HOME/ai-society/softwareco/infra/workstation"
-  python3 scripts/phasee/lane-op.py provider-contract baseline-text --surface canonical
-) | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["contract"]))' > "$CONTRACT"
+  python3 scripts/scheduler/pi_provider_contract.py --print
+) > "$CONTRACT"
 export PI_OBSIDIAN_CLIPPER_CONTRACT="$CONTRACT"
 ```
 
-**Do not add `--write`.** The exporter returns a wrapper envelope; the extension
-expects only its `.contract` in the private regular file (mktemp creates mode
+**Keep `--print`.** Without it the script replaces the shared file. The extension
+expects the declaration in the private regular file (mktemp creates mode
 0600), selected explicitly by the environment override. No source auto-refresh
 is performed. To reuse the parent's captured package-local envelope instead of
 running the exporter, extract its unchanged inner contract into that private file:

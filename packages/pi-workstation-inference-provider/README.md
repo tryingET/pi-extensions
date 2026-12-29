@@ -5,8 +5,8 @@ read_when:
   - "Wiring Pi to workstation baseline-text inference without giving Pi runtime authority."
 system4d:
   container: "Monorepo package for a Pi-side provider over workstation-owned inference."
-  compass: "Expose workstation inference to Pi while preserving lane-op as runtime authority."
-  engine: "Read lane-op-exported contract -> register provider -> health-check read-only -> forward requests."
+  compass: "Expose workstation inference to Pi while soma stays the runtime authority."
+  engine: "Read the contract file copied from soma -> register provider -> health-check read-only -> forward requests."
   fog: "Main risk is accidentally recreating a runtime control plane inside Pi."
 ---
 
@@ -29,15 +29,14 @@ Design and rollout details:
 - [Hot-path ADR](docs/adr/2026-08-20-local-first-workstation-hot-path.md)
 
 This package is intentionally **not** a llama.cpp manager. It does not download models, build
-runtimes, start services, stop services, warm models, or decide promotion. Workstation `lane-op`
-remains the runtime authority for baseline/canary/experiment state, GPU/coexistence gates, receipts,
-and rollback.
+runtimes, start services, stop services, warm models, or decide promotion. soma (`127.0.0.1:1200`)
+owns the models, the GPU and the capacity numbers.
 
 The audio path is not globally read-only: it mutates only the externally owned scheduler claim through bounded `pre-effect`, `post-effect`, `complete`, or `quarantine` consumer operations. It cannot issue claims, reserve resources, start or stop runtimes, reconcile indeterminate outcomes, or authorize retries.
 
 ## What it does
 
-- Reads a small lane-op/workstation-exported provider contract JSON.
+- Reads a small provider contract JSON that a workstation timer copies from soma every two minutes.
 - Registers a Pi provider, default id `workstation-inference`, with a provider-local API id `workstation-inference`.
 - Delegates internally to Pi's OpenAI-compatible transport for workstation requests only, without owning the shared `openai-completions` transport.
 - Maps contract models into Pi model entries.
@@ -50,21 +49,19 @@ The audio path is not globally read-only: it mutates only the externally owned s
 - No model download/build/convert.
 - No `llama-server` process ownership.
 - No watchdog or runtime lease manager.
-- No `lane-op apply/start/stop/switch/reserve/run/compare/report` calls.
+- No calls that start, stop, switch or reserve a model.
 - No canonical model/catalog authority inside Pi.
 
 ## Contract source
 
-An explicit inline or path contract selects the primary source (explicit optional canary/Inkling paths are still loaded independently):
+An explicit inline or path contract selects the primary source (further contracts named by path are still loaded independently):
 
 1. `PI_WORKSTATION_INFERENCE_CONTRACT_JSON` — inline JSON for tests/manual smoke.
 2. `PI_WORKSTATION_INFERENCE_CONTRACT` — path to one contract JSON.
 
-Without either override, the extension loads and merges distinct workstation-owned files by model id:
-
-1. canonical baseline: `phasee/state/workstation-inference-provider.json`;
-2. optional baseline canary: `phasee/state/workstation-inference-provider.canary.json`;
-3. optional Inkling canary: `phasee/state/workstation-inference-provider.inkling-canary.json`.
+Without either override, the extension reads `phasee/state/workstation-inference-provider.json`. Two more
+contracts are merged by model id only where their files are named, in
+`PI_WORKSTATION_INFERENCE_CANARY_CONTRACT` and `PI_WORKSTATION_INFERENCE_INKLING_CONTRACT`.
 
 The canonical default path is:
 
@@ -133,15 +130,16 @@ Explicit/governed blocking health remains blocking. Tests cover both fresh and
 expired cached failures, recovery, persistent failures, cancellation, and
 zero provider dispatch when the refreshed check still fails.
 
-Current workstation exporter command:
+A workstation timer writes the file every two minutes. By hand:
 
 ```bash
 cd /home/tryinget/ai-society/softwareco/infra/workstation
-python3 scripts/phasee/lane-op.py provider-contract baseline-text --surface canonical --write
-python3 scripts/phasee/lane-op.py provider-contract inkling --surface canary --write
+python3 scripts/scheduler/pi_provider_contract.py          # --print shows it and writes nothing
 ```
 
-The exporter is a bounded write to `phasee/state/workstation-inference-provider.json`; runtime service lifecycle still belongs to lane-op's existing plan/apply surfaces.
+It only reads soma and writes `phasee/state/workstation-inference-provider.json`. When soma is down, the old
+file stays and its capacity proof runs out after ten minutes at most. `authority: "workstation/lane-op"` in
+the file is a fixed word of the format; the program of that name is gone.
 
 ## Explicit provider-only entrypoint (AK5717)
 
@@ -175,7 +173,7 @@ runtime; use the supported bound lifecycle described in the
 There is no startup health priming/network, audio cleanup, timer, scheduler/service
 lifecycle action, tool, command, UI operation or exec. Invalid sources remain
 independent: an explicitly supplied unrelated legacy canary can still register.
-Only lane-op models without audio declarations, a runtime profile, or the reserved
+Only contract models without audio declarations, a runtime profile, or the reserved
 Inkling identity are registered. Registration never grants audio permission.
 
 Invocation delegates to the shared capacity-fenced workstation stream, preserving contract
@@ -226,50 +224,13 @@ installation/reload, live model, latency, quality, or canary claims.
 ```text
 /workstation-inference status
 /workstation-inference refresh
-/workstation-inference lane-status
 /workstation-inference contract
-/workstation-inference audio-send --handoff <claim.json> --scheduler-db <scheduler.sqlite3> <audio> -- <prompt>
 /workstation-inference help
 ```
 
-`status` reads the contract and probes the configured health URL. `refresh` explicitly asks workstation `lane-op` to rewrite canonical and baseline-canary contracts; it attempts the distinct Inkling export as an optional add-on that cannot block baseline recovery. `lane-status` delegates to read-only `lane-op status baseline-text --surface canonical`.
+`status` reads the contract and probes the configured health URL. `refresh` runs the workstation script above once, then does the same.
 
-### Inkling audio input
-
-The model is discoverable as `workstation-inference/inkling-small-iq2m-canary`. Invocation requires a fresh handoff created by the external scheduler owner; Pi cannot issue one:
-
-```text
-/workstation-inference audio-send \
-  --handoff /private/one-turn-handoff.json \
-  --scheduler-db /private/scheduler.sqlite3 \
-  /absolute/or/relative/question.wav \
-  -- What is the pupil asking?
-```
-
-**Current execution status:** implemented and claim-gated. Model visibility, a healthy endpoint, and a fresh contract are still not invocation authorization. Before reading audio, the extension validates that the bounded no-follow handoff binds exactly:
-
-```text
-workstation-capability-graph
--> inkling-tts-canary
--> inkling-small:0
--> workstation-inference/inkling-small-iq2m-canary
-```
-
-It then validates the contract-listed `wav`, `mp3`, or `flac` regular file. Immediately before creating the Pi turn, it invokes only the local-ai-control-plane consumer surface for one `pre-effect` consumption. The extension never invokes `external-claim`, reservation, release, reconciliation, retry, lifecycle, or model-load commands.
-
-The adapter opens the final audio path without following a symlink, verifies format magic and owner-exported raw/encoded size bounds, and keeps bytes only in expiring process memory. A nonce identifies the exact user turn. Inside the provider transport, Pi's inherited payload hook runs first; final validation rejects tools or pre-existing audio and then replaces that nonce with exactly one llama.cpp `input_audio` block immediately before HTTP dispatch.
-
-The audio turn sends no tools and forces provider retries to zero. A successful stream is withheld from terminal completion until `post-effect` revalidation and repository-issued causal completion succeed. The content-free completion result binds one dispatch, the exact handoff digest/attempt, provider/model, and completed stream; its private temporary file is removed immediately. A provider error or interrupted result is quarantined once as outcome unknown. If completion itself becomes indeterminate, Pi does not retry, quarantine, release, or reconcile automatically.
-
-A second session attempt fails before another HTTP request because the one-shot pre-effect consumption and attachment are already consumed. Audio bytes/base64, prompt, transcript, and response content are not written to handoffs, scheduler results, contracts, or AK evidence.
-
-This command never starts the Inkling canary. The external owner must first establish the fresh scheduler reservation/claim and start the runtime through its accepted owner path. Keep the handoff file available until the turn reaches completion or quarantine because each bounded consumer command revalidates it against the scheduler repository.
-
-For the accepted Workbench design, `extensions/workstation-authority-channel.ts` provides the separate child-side authority membrane for `workbench-inkling-canary`; the legacy handoff path above deliberately rejects that profile so it cannot inherit Pi-side completion or quarantine authority. The broker-owned Pi child supplies its non-reconnectable inherited descriptor through `PI_WORKSTATION_INFERENCE_AUTHORITY_FD`, and the broker invokes `/workstation-inference workbench-audio-send <staged-wav> -- <prompt>`. The extension receives one exact `arm_turn`, verifies the staged audio digest, and sends `authorize_dispatch` only after final payload validation. A successful owner response is a distinct, exact `dispatch_permit` bound to the turn, provider/model, durable scheduler intent, and reservation/lease identity. The permit is valid for at most 1000 ms. The dedicated Workbench HTTP transport acquires one unpooled loopback connection without flushing headers or body. Only after the socket is connected does one synchronous write-boundary callback recheck the audio attachment, recheck both absolute and monotonic permit expiry, consume the permit, increment dispatch count, and call `request.end()` with the exact request bytes. Expiry while connection acquisition is pending destroys the connection with zero provider bytes; any failure after `request.end()` is ambiguous and never retried. It never calls the legacy scheduler consumer from this path.
-
-Authority schema `workbench-inkling-authority/v2` and digest `b78278b0ae541b25274f930adf5c977b5a4df9742a7ebe38f129129966247421` are byte-aligned with the canonical local-ai-control-plane contract at commits `af506f0` and `45b12cf`. The package also pins broker schema digest `b1b50956002df6ed65fd7891ab4a218eedcc80970a678c3bbf1059ba87139fc5`. Arm and disposition use exact canonical echoes; authorization never accepts an echo and requires the canonical recomputable permit. Duplicate keys and any missing, malformed, mismatched, future-dated, expired, replayed, or lost frame permanently block further dispatch. Caller-supplied fetch transports are rejected on this governed path, and provider retries remain zero. The membrane exposes no scheduler path and no release, completion, reconciliation, retry, or quarantine operation. The governed transport accepts only the exact credential-free `http://127.0.0.1:<port>/v1/chat/completions` target, creates no pooled or redirecting alternate path, and marks a possible dispatch in the same connected-socket callback immediately before admitting bytes with `request.end()`. Hermetic tests hold a connected socket before that callback, cross permit expiry, and prove the provider receives zero bytes; installation, reload, profile activation, model invocation, and end-to-end runtime behavior remain separately owner-gated and are not claimed here.
-
-These commands may call the workstation-owned `lane-op` CLI, but they do not start/stop/switch/warm services or apply lane changes. Runtime lifecycle remains behind lane-op's existing plan/apply surfaces.
+Inkling audio input was retired together with its runtime and the local-ai-control-plane; the package refuses that model id and points to soma.
 
 ## Runtime dependencies
 
