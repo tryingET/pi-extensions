@@ -256,7 +256,14 @@ export function refreshGitFooterStatus(
     try {
       const result = await exec(
         "git",
-        ["--no-optional-locks", "status", "--porcelain=v2", "--branch", "--show-stash", "--untracked-files=normal"],
+        [
+          "--no-optional-locks",
+          "status",
+          "--porcelain=v2",
+          "--branch",
+          "--show-stash",
+          "--untracked-files=normal",
+        ],
         { cwd: options.cwd, timeout: DEFAULT_GIT_REFRESH_MS },
       );
       next = result.code === 0 ? parseGitStatusPorcelainV2(result.stdout) : undefined;
