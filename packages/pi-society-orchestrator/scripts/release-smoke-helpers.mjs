@@ -24,7 +24,12 @@ export function settingsPackagesContainSpec(settings, packageSpec) {
 
 export async function executeRuntimeFooterSmokeGit(command, args) {
   assert.equal(command, "git");
-  assert.deepEqual(args.slice(0, 3), ["status", "--porcelain=v2", "--branch"]);
+  assert.deepEqual(args.slice(0, 4), [
+    "--no-optional-locks",
+    "status",
+    "--porcelain=v2",
+    "--branch",
+  ]);
   return {
     stdout: [
       "# branch.head main",

@@ -33,6 +33,7 @@ test("settingsPackagesContainSpec accepts string and object package entries", ()
 
 test("runtime footer smoke fixtures expose fast and Starship-style Git state", async () => {
   const result = await executeRuntimeFooterSmokeGit("git", [
+    "--no-optional-locks",
     "status",
     "--porcelain=v2",
     "--branch",

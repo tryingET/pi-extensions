@@ -12,7 +12,12 @@ test("session_start keeps routing in its notice while the footer shows fast and 
   extension({
     async exec(command, args, options) {
       assert.equal(command, "git");
-      assert.deepEqual(args.slice(0, 3), ["status", "--porcelain=v2", "--branch"]);
+      assert.deepEqual(args.slice(0, 4), [
+        "--no-optional-locks",
+        "status",
+        "--porcelain=v2",
+        "--branch",
+      ]);
       assert.equal(options.cwd, process.cwd());
       return {
         stdout: [
